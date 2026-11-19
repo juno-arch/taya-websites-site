@@ -305,7 +305,35 @@ const demoOn = /const DEMO = true;/.test(js);
     if (!/:root\[data-wf-brand(-bar)?\]/.test(line)) fail(`portal.css: a brand rule that applies without a brand set: ${line.trim().slice(0, 90)}`);
     if (/--wf-b-(due|done|trouble|ink|link|bar\b)|font|--wf-gold|\bcolor:(?!\s*var\(--wf-b-brand)/.test(line.replace(/text-decoration-color|border-left-color/g, ''))) fail(`portal.css: a brand rule touches what stays Web Faery’s (gold, teal, red, text, fonts): ${line.trim().slice(0, 90)}`);
   }
-  if (!/\.brand = \{ accent: SAMPLE_ACCENT \}/.test(demo) || !/var SAMPLE_ACCENT = '#[0-9a-f]{6}'/.test(demo)) fail('portal-demo.js: the sample client should have a sample accent');
+  if (!/\{ accent: SAMPLE_ACCENT \}/.test(demo) || !/var SAMPLE_ACCENT = '#[0-9a-f]{6}'/.test(demo)) fail('portal-demo.js: the sample client should have a sample accent');
+  // ---- brand surfaces (Nov 19 2026): the whole palette as surfaces, every pair checked, nothing applies without data-wf-surf ----
+  {
+    const SB = createRequire(import.meta.url)(path.join(root, 'portal-brand.js'));
+    const tera = [['Ground', '#eef0e6'], ['Ground 2', '#e2e6d6'], ['Ink', '#33291f'], ['Ink soft', '#5f5646'], ['Moss', '#56633a'], ['Moss deep', '#414b2b'],
+      ['Fern band', '#28312a'], ['On band', '#e9ecdf'], ['Yarrow', '#c9a94f'], ['Hair', '#cfd5c0'], ['Dusk', '#c98a68']].map(([name, hex]) => ({ name, hex }));
+    const s = SB.surfaces(tera, '#56633a');
+    if (!s) fail('portal-brand.js: surfaces() gave nothing for a full palette');
+    else {
+      const need = (a, b, r, what) => { if (!(SB.contrast(s[a], s[b]) >= r)) fail(`portal-brand.js: surfaces ${what} is under ${r}:1 (${s[a]} on ${s[b]})`); };
+      ['card', 'ground', 'well'].forEach((b) => { need('ink', b, 4.5, 'ink on ' + b); need('soft', b, 4.5, 'soft on ' + b); });
+      need('btn', 'btnInk', 4.5, 'button words'); need('hover', 'btnInk', 4.5, 'hover button words'); need('band', 'onband', 4.5, 'header band words');
+      ['done', 'wait', 'need'].forEach((k) => { need(k, 'card', 4.5, k + ' words on card'); need(k, 'well', 4.5, k + ' words on well'); });
+      need('field', 'card', 3, 'input edge'); need('ink', 'waitFill', 4.5, 'ink on the waiting fill'); need('ink', 'needFill', 4.5, 'ink on the needs-you fill');
+      if (s.btn !== '#56633a' || s.hover !== '#414b2b' || s.band !== '#28312a') fail('portal-brand.js: surfaces() should pick Moss, Moss deep and the Fern band from a palette named that way');
+    }
+    if (SB.surfaces([{ name: 'A', hex: '#ffffff' }, { name: 'B', hex: '#000000' }], '') !== null) fail('portal-brand.js: a palette with no mid color should give no surfaces');
+    if (SB.surfaces(null, '#56633a') !== null || SB.surfaces([], '') !== null) fail('portal-brand.js: no palette should give no surfaces');
+    const lookRaw = fs.readFileSync(path.join(root, 'portal-brandlook.css'), 'utf8');
+    const look = lookRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const rule of look.split('}').map((r) => r.split('{')[0].trim()).filter(Boolean)) {
+      const sels = []; let depth = 0, cur = '';
+      for (const ch of rule) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { sels.push(cur.trim()); cur = ''; } else cur += ch; }
+      sels.push(cur.trim());
+      if (!sels.every((x) => /^(:root|html)\[data-wf-surf\]/.test(x) || x === '.wf-credit')) fail(`portal-brandlook.css: a rule that applies without data-wf-surf: ${rule.slice(0, 90)}`);
+    }
+    const sampleTera = fs.readFileSync(path.join(root, 'portal-sample-tera.js'), 'utf8').replace(/b64: '[^']*'/, '');
+    if (/[\u2013\u2014]/.test(lookRaw + sampleTera)) fail('portal-brandlook.css or portal-sample-tera.js: an em or en dash');
+  }
 }
 
 // ---- Extras you can switch on (Oct 16 2026, hub DEPLOY.md section 83) ----

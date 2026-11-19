@@ -685,6 +685,28 @@
     applyAccent(brand && brand.accent || ''); // signed out (setBrand('')): back to Web Faery's own look
     applyHeadingFont(brand && brand.heading || '');
     applyHeaderLogo(brand, biz);
+    applySurfaces(brand);
+  }
+  /* (Nov 19 2026) Brand surfaces: the client's whole palette (me.brand.colors) as the portal's ground, cards, ink, header band,
+     buttons and quiet status colors, with their body font. Only when the palette has what it takes (portal-brand.js surfaces());
+     otherwise nothing is set and the page is Web Faery's own look, exactly. Every pair is contrast-checked there and nudged
+     inside the palette. The tokens go on <html> as --s-*; portal-brandlook.css reads them (only under data-wf-surf).
+     There is no dark look in this portal (color-scheme light), so there is no dark pair to derive. */
+  const SURF_KEYS = ['ground', 'card', 'well', 'ink', 'soft', 'band', 'onband', 'hair', 'field', 'btn', 'btnInk', 'hover', 'done', 'wait', 'need', 'waitFill', 'needFill', 'waitTint', 'needTint', 'doneTint'];
+  function applySurfaces(brand) {
+    const html = document.documentElement;
+    SURF_KEYS.forEach((k) => html.style.removeProperty('--s-' + k));
+    html.style.removeProperty('--s-bfont');
+    html.removeAttribute('data-wf-surf');
+    const B = window.WFBrand;
+    const s = brand && B && B.surfaces ? B.surfaces(brand.colors, brand.accent) : null;
+    if (!s) return;
+    SURF_KEYS.forEach((k) => html.style.setProperty('--s-' + k, s[k]));
+    html.style.setProperty('--s-bfont', BRAND_FONTS[brand.body] ? fontStack(brand.body) : 'system-ui, sans-serif');
+    if (!BRAND_FONTS[brand.heading]) html.style.setProperty('--wf-b-hfont', fontStack(brand.body) || 'serif');
+    html.setAttribute('data-wf-surf', '');
+    const foot = $('#rb-foot');
+    if (foot && !$('#wf-credit')) { const c = make('p', 'wf-credit', 'Your site, from Web Faery'); c.id = 'wf-credit'; foot.append(c); }
   }
   /* (Nov 4 2026, ADD 56) Their brand, beyond the accent. Each part shows ONLY when Taya has set it (me.brand), so a client with
      none gets exactly Web Faery's look. Fonts are the free Google Fonts in BRAND_FONTS, served from this site (fonts/brand/),
@@ -8611,13 +8633,14 @@
   function loadDemo() {
     return new Promise((resolve, reject) => {
       // the pretend server first, then one file per tool (the shop, bookings, newsletter, the rest), then the sample project
-      const files = ['portal-sample.js', 'portal-sample-shop.js', 'portal-sample-bookings.js', 'portal-sample-news.js', 'portal-sample-misc.js', 'portal-demo.js'];
+      const TERA = /[?&]brand=tera(&|$)/.test(location.search); // preview only: Tera's brand (portal-sample-tera.js)
+      const files = [].concat(TERA ? ['portal-sample-tera.js'] : [], ['portal-sample.js', 'portal-sample-shop.js', 'portal-sample-bookings.js', 'portal-sample-news.js', 'portal-sample-misc.js', 'portal-demo.js']);
       const next = (i) => {
         if (i >= files.length) { window.WFPortalDemo ? resolve(window.WFPortalDemo) : reject(new Error('no demo')); return; }
         const t = document.createElement('script');
         t.src = files[i];
         t.onload = () => next(i + 1);
-        t.onerror = () => (/portal-sample-/.test(files[i]) ? next(i + 1) : reject(new Error('no ' + files[i])));
+        t.onerror = () => (/portal-sample/.test(files[i]) ? next(i + 1) : reject(new Error('no ' + files[i])));
         document.head.append(t);
       };
       next(0);
@@ -8643,6 +8666,7 @@
       }
     }));
     const signInQuietly = () => { if (!token) { token = D.signIn(); store.set(token); } };
+    if (window.WFSampleBrand) { D.setScenario((location.search.match(/[?&]scene=(\w+)/) || [])[1] || 'care'); signInQuietly(); } // brand preview: already signed in
     if (/[?&]tour(=1)?(&|$)/.test(location.search)) { D.setScenario((location.search.match(/[?&]scene=(\w+)/) || [])[1] || 'care'); signInQuietly(); const tq = document.createElement('style'); tq.textContent = '#sec-critique{display:none!important}'; document.head.append(tq); /* (Nov 16, Pollen) no critique card on the public tour */ } // the public tour: already signed in, live with a subscription
     $$('#demo-menu [data-demo]').forEach((b) => b.addEventListener('click', async () => {
       const k = b.dataset.demo;

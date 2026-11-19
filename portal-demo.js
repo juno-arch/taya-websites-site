@@ -438,7 +438,7 @@
       var g = gate(); if (g) return refuse(g, 350);
       // Oct 16 2026: a sample brand accent, a clay orange that is a little light for text, so the preview shows the
       // darker shade the page works out (the server sends `brand` only when Taya has set a color)
-      return wait(450).then(function () { var d = clone(data); d.brand = { accent: SAMPLE_ACCENT }; return d; });
+      return wait(450).then(function () { var d = clone(data), t = window.WFSampleBrand; d.brand = t ? clone(t.brand) : { accent: SAMPLE_ACCENT }; if (t) { d.client.business = t.business; d.client.first_name = t.first_name; } return d; });
     },
     logout: function () { ss.del(IN_KEY); return wait(150).then(function () { return { ok: true }; }); },
     file: function (thing, name) {

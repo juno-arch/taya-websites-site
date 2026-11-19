@@ -1,0 +1,146 @@
+/* Brand surfaces for a client's portal (Nov 19 2026). Loaded last. EVERYTHING here is under :root[data-wf-surf], which
+   portal.js applySurfaces() sets only when a client's palette (me.brand.colors) has what it takes; without it nothing in
+   this sheet applies and the portal is Web Faery's own look, exactly. The colors are --s-* tokens that portal-brand.js
+   surfaces() derives from the palette and contrast-checks (text 4.5:1, input edges 3:1); this sheet only places them.
+   Soft and quiet: their ground and cream cards, a hairline border, their heading and body faces, no pixel corners,
+   no bevels, no offset shadows. Status keeps its meaning by words and icons, never by color alone. */
+:root[data-wf-surf] {
+  --rb-pg: var(--s-ground); --rb-paper: var(--s-card); --rb-ink: var(--s-ink); --rb-red: var(--s-btn);
+  --rb-butter: var(--s-waitFill); --rb-mint: var(--s-doneTint); --rb-pink: var(--s-needTint); --rb-blue: var(--s-well); --rb-lav: var(--s-hair);
+  --rb-head: var(--wf-b-hfont); --rb-key: var(--s-bfont); --rb-body: var(--s-bfont);
+  --wf-font-display: var(--wf-b-hfont); --wf-font-read: var(--s-bfont); --wf-font-work: var(--s-bfont); --wf-font-mono: var(--s-bfont);
+  --wf-r-sheet: 14px; --wf-r-pill: 10px;
+  --s-lift: 0 1px 2px rgb(0 0 0 / .05), 0 6px 18px -10px rgb(0 0 0 / .18);
+}
+:root[data-wf-surf], :root[data-wf-surf] main.page {
+  --wf-b-bg: var(--s-ground); --wf-b-sheet: var(--s-card); --wf-b-well: var(--s-well); --wf-b-field: var(--s-card);
+  --wf-b-rule: var(--s-hair); --wf-b-edge: var(--s-field); --wf-b-ink: var(--s-ink); --wf-b-ink-soft: var(--s-soft); --wf-b-link: var(--s-ink);
+  --wf-b-accent: var(--s-done); --wf-b-brand: var(--s-done);
+  --wf-b-done: var(--s-done); --wf-b-leaf: var(--s-btn); --wf-b-leaf-tint: var(--s-doneTint);
+  --wf-b-due: var(--s-waitFill); --wf-b-due-edge: var(--s-wait); --wf-b-due-tint: var(--s-waitTint); --wf-b-due-ink: var(--s-ink);
+  --wf-b-trouble: var(--s-need); --wf-b-note-bg: var(--s-card); --wf-b-shadow: var(--s-lift); --wf-b-focus: var(--s-btn);
+  --focus: var(--s-btn); --ink: var(--s-ink); --link: var(--s-ink); --acc: var(--s-btn);
+}
+html[data-wf-surf], html[data-wf-surf] body { background: var(--s-ground) !important; }
+:root[data-wf-surf] body, :root[data-wf-surf] main.page { color: var(--s-ink); font-family: var(--s-bfont); font-weight: 400; }
+:root[data-wf-surf] ::selection { background: var(--s-waitFill); color: var(--s-ink); }
+
+/* the header band: their logo first, their band color, their on-band words */
+:root[data-wf-surf] .top { background: var(--s-band) !important; border-bottom: 0; color: var(--s-onband); }
+:root[data-wf-surf] .top .brand, :root[data-wf-surf] .top .brand .biz { color: var(--s-onband) !important; font-family: var(--wf-b-hfont) !important; letter-spacing: .01em; }
+:root[data-wf-surf] .top .via, :root[data-wf-surf] .top-art { display: none !important; }
+:root[data-wf-surf] .brand .biz-logo.on-plate { background: #fff; border-radius: 8px; padding: 5px 12px; height: 32px; max-width: min(60vw, 260px); }
+:root[data-wf-surf] .top-nav a, :root[data-wf-surf] .top-nav button { font: 400 14px var(--s-bfont) !important; letter-spacing: .02em; text-transform: none !important; color: var(--s-onband) !important; opacity: .9; }
+:root[data-wf-surf] .top-nav a:hover, :root[data-wf-surf] .top-nav button:hover { color: var(--s-onband) !important; opacity: 1; text-decoration: underline !important; text-underline-offset: 4px; }
+:root[data-wf-surf] .tabs a { font: 400 14.5px var(--s-bfont) !important; letter-spacing: .01em; text-transform: none; color: var(--s-onband) !important; opacity: .86; border-bottom-width: 3px !important; }
+:root[data-wf-surf] .tabs a svg { color: var(--s-onband); opacity: .85; }
+:root[data-wf-surf] .tabs a:hover { color: var(--s-onband) !important; opacity: 1; }
+:root[data-wf-surf] .tabs a[aria-current=page] { color: var(--s-onband) !important; opacity: 1; font-weight: 600; border-bottom-color: var(--s-waitFill) !important; }
+:root[data-wf-surf] .tabs .cnt, :root[data-wf-surf] .dock .cnt { background: var(--s-waitFill); color: var(--s-ink); border: 0; font: 600 11px var(--s-bfont); border-radius: 9px !important; padding: 1px 6px; }
+:root[data-wf-surf] .tabs:not([hidden]) { box-shadow: none; }
+:root[data-wf-surf] .dock { background: var(--s-band) !important; border-top: 0 !important; }
+:root[data-wf-surf] .dock a { font: 400 11px var(--s-bfont) !important; letter-spacing: .01em; text-transform: none; color: var(--s-onband) !important; opacity: .86; }
+:root[data-wf-surf] .dock a[aria-current=page] { opacity: 1; font-weight: 600; box-shadow: none !important; }
+:root[data-wf-surf] .dock [aria-current=page]::before, :root[data-wf-surf] .tabs a[aria-current=page]::after { background: var(--s-waitFill) !important; box-shadow: none !important; }
+:root[data-wf-surf] .dock a, :root[data-wf-surf] .dock a * { text-transform: none !important; letter-spacing: 0 !important; }
+:root[data-wf-surf] .dock a svg { color: var(--s-onband); }
+
+/* headings: their heading face, ink, calm */
+:root[data-wf-surf] :is(h1, h2, h3, h4), :root[data-wf-surf] main.page :is(h1, h2, h3), :root[data-wf-surf] .p-card :is(h2, h3), :root[data-wf-surf] :is(.sh, .small-h, .got-h, .sub-h, .step-name) {
+  font-family: var(--wf-b-hfont), serif !important; font-weight: 600 !important; letter-spacing: 0; color: var(--s-ink);
+}
+:root[data-wf-surf] main.page h1 em, :root[data-wf-surf] main.page h2 em, :root[data-wf-surf] main.page h3 em { color: var(--s-done) !important; font-style: italic !important; }
+:root[data-wf-surf] main.page > h1, :root[data-wf-surf] .page-head h1, :root[data-wf-surf] .hi h1, :root[data-wf-surf] h1#hello { background: none; display: block; padding: 0; }
+:root[data-wf-surf] main.page .kicker, :root[data-wf-surf] main.page .eyebrow { background: none; border: 0; padding: 0; font: 600 12.5px var(--s-bfont); letter-spacing: .12em; text-transform: uppercase; color: var(--s-soft); }
+:root[data-wf-surf] .p-card :is(small, .soft, .hint, .fine, .meta) { color: var(--s-soft) !important; }
+:root[data-wf-surf] a { color: var(--s-ink); text-decoration-color: var(--s-btn); text-decoration-thickness: 1px; }
+:root[data-wf-surf] a:hover { color: var(--s-btn); }
+
+/* cards: cream on their ground, a hairline, a soft lift; no pixel corners */
+:root[data-wf-surf] .p-card, :root[data-wf-surf] .gutter :is(.card, .cream, .qcard, .verdict) { filter: none !important; background: var(--s-card) !important; border: 1px solid var(--s-hair) !important; border-radius: 14px !important; box-shadow: var(--s-lift) !important; clip-path: none; color: var(--s-ink) !important; }
+:root[data-wf-surf] .p-card::before, :root[data-wf-surf] .p-card::after { display: none !important; }
+:root[data-wf-surf] main.page :is(.p-card, .thing, .order, .dc, .pr, .nl-row, .bk-row, .bk-item, .gift-row, .payrow, .tl li, details, .drop, .notice, .alerts, .wf-note, .bk-tabs) { border-radius: 10px !important; }
+:root[data-wf-surf] main.page .p-card { border-radius: 14px !important; }
+:root[data-wf-surf] .p-card .face, :root[data-wf-surf] img.face { border-radius: 50% !important; border: 2px solid var(--s-hair) !important; }
+
+/* buttons: Moss with the card's words, the deeper moss on hover; the quiet ones outline in ink */
+:root[data-wf-surf] :is(.open-btn, .p-card button.primary, button.primary, .btn-main, button.add, label.pick-btn, .pick-btn, button.small-btn, button.ghost, .p-card .btn, button.later-btn, a.btn, button.btn, .btn) {
+  --b: var(--s-btn); --t: var(--s-btnInk); position: relative; isolation: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 600 15px/1.2 var(--s-bfont) !important; letter-spacing: .01em; text-transform: none !important; color: var(--s-btnInk) !important;
+  background: var(--s-btn) !important; border: 1.5px solid var(--s-btn) !important; border-radius: 10px !important; box-shadow: none !important;
+  min-height: 44px !important; padding: 10px 20px !important; margin: 0; filter: none !important; transition: background .15s, border-color .15s;
+}
+:root[data-wf-surf] :is(.open-btn, button.primary, .btn-main, button.add, label.pick-btn, .pick-btn, button.small-btn, button.ghost, .p-card .btn, button.later-btn, .btn)::before,
+:root[data-wf-surf] :is(.open-btn, button.primary, .btn-main, button.add, label.pick-btn, .pick-btn, button.small-btn, button.ghost, .p-card .btn, button.later-btn, .btn)::after { display: none !important; }
+:root[data-wf-surf] :is(.open-btn, button.primary, .btn-main, button.add, label.pick-btn, .pick-btn, button.small-btn, button.ghost, .p-card .btn, button.later-btn, a.btn, button.btn, .btn):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--s-hover) !important; border-color: var(--s-hover) !important; transform: none; }
+:root[data-wf-surf] :is(.open-btn, button.primary, .btn-main, button.add, label.pick-btn, .pick-btn, button.small-btn, button.ghost, .p-card .btn, button.later-btn, .btn):active { transform: none; }
+:root[data-wf-surf] :is(button.ghost, .btn.ghost, .btn.secondary, button.later-btn, label.pick-btn, .pick-btn, .p-card .sch .btn) {
+  background: transparent !important; color: var(--s-ink) !important; border-color: var(--s-ink) !important; }
+:root[data-wf-surf] :is(button.ghost, .btn.ghost, .btn.secondary, button.later-btn, label.pick-btn, .pick-btn, .p-card .sch .btn):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--s-well) !important; color: var(--s-ink) !important; border-color: var(--s-ink) !important; }
+:root[data-wf-surf] .p-card .sch .btn[aria-pressed="true"] { background: var(--s-ink) !important; color: var(--s-card) !important; }
+:root[data-wf-surf] .later { color: var(--s-ink) !important; text-decoration-color: var(--s-btn); text-decoration-thickness: 1px; font-family: var(--s-bfont) !important; }
+:root[data-wf-surf] :focus-visible { outline: 2px solid var(--s-btn); outline-offset: 2px; }
+:root[data-wf-surf] input, :root[data-wf-surf] textarea, :root[data-wf-surf] select { font-family: var(--s-bfont); color: var(--s-ink); background: var(--s-card); border: 1px solid var(--s-field) !important; border-radius: 8px !important; box-shadow: none !important; }
+
+/* icons, markers, ticks, status: moss = done, yarrow = waiting, dusk = needs you; the word or the icon always stays */
+:root[data-wf-surf] .ico, :root[data-wf-surf] .thing .ico { background: var(--s-doneTint) !important; border: 0 !important; color: var(--s-done) !important; border-radius: 10px !important; }
+:root[data-wf-surf] .tick, :root[data-wf-surf] .check, :root[data-wf-surf] .todo-box, :root[data-wf-surf] .circle, :root[data-wf-surf] .dot { border: 2px solid var(--s-btn) !important; background: var(--s-card) !important; }
+:root[data-wf-surf] .todo .mk, :root[data-wf-surf] .mk { border: 2px solid var(--s-btn) !important; background: var(--s-card) !important; border-radius: 50% !important; width: 22px !important; height: 22px !important; }
+:root[data-wf-surf] .todo.sent .mk { background: linear-gradient(90deg, var(--s-card) 50%, var(--s-btn) 50%) !important; }
+:root[data-wf-surf] .todo.pay .mk { background: var(--s-waitFill) !important; border-color: var(--s-wait) !important; }
+:root[data-wf-surf] .todo.done .mk, :root[data-wf-surf] .todo.complete .mk { background: var(--s-btn) !important; }
+:root[data-wf-surf] .m { border-radius: 50% !important; }
+
+/* rows and lists: cream rows with hairlines, no stripes of color */
+:root[data-wf-surf] :is(.payrow, .thing, .order, .dc, .pr, .nl-row, .bk-row, .bk-item, .gift-row):nth-child(n) { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--s-hair) !important; border-radius: 0 !important; box-shadow: none !important; }
+:root[data-wf-surf] .payrow, :root[data-wf-surf] .bkit-sw, :root[data-wf-surf] .pp-list { border: 1px solid var(--s-hair) !important; background: var(--s-card) !important; box-shadow: none !important; border-radius: 10px !important; }
+:root[data-wf-surf] .tl li:nth-child(n) { background: transparent; }
+:root[data-wf-surf] .st-paid { background: var(--s-doneTint) !important; } :root[data-wf-surf] .st-later { background: var(--s-card) !important; } :root[data-wf-surf] .st-due { background: var(--s-waitTint) !important; }
+:root[data-wf-surf] main.page table { border: 1px solid var(--s-hair); }
+:root[data-wf-surf] main.page table tbody tr:nth-child(n) > * { background: transparent; }
+:root[data-wf-surf] main.page table tbody tr:nth-child(even) > * { background: var(--s-well); }
+:root[data-wf-surf] main.page table th { font: 600 12.5px var(--s-bfont); letter-spacing: .06em; background: var(--s-well); border-bottom: 1px solid var(--s-hair); }
+:root[data-wf-surf] main.page :is(hr, .rule) { border-top: 1px solid var(--s-hair); }
+:root[data-wf-surf] .bk-tab { background: var(--s-card) !important; border: 1px solid var(--s-field) !important; color: var(--s-ink) !important; font: 500 14px var(--s-bfont); letter-spacing: 0; text-transform: none; box-shadow: none; }
+:root[data-wf-surf] .bk-tab:nth-child(n) { background: var(--s-card) !important; }
+:root[data-wf-surf] .bk-tab[aria-selected="true"] { background: var(--s-ink) !important; color: var(--s-card) !important; border-color: var(--s-ink) !important; }
+:root[data-wf-surf] .row-link .go { background: var(--s-doneTint) !important; border: 0 !important; box-shadow: none; }
+:root[data-wf-surf] .bkit-chip { border: 1px solid var(--s-hair) !important; font-family: var(--s-bfont); text-transform: none; letter-spacing: 0; }
+:root[data-wf-surf] .bkit-chip:not([style]) { background: var(--s-well); }
+:root[data-wf-surf] .bkit-xcard { border: 1px solid var(--s-hair); box-shadow: none; background: var(--s-card); }
+:root[data-wf-surf] .bkit-xplate { background: var(--s-well); border: 0; }
+:root[data-wf-surf] .toast { background: var(--s-ink) !important; color: var(--s-card) !important; border: 0; }
+
+/* the footer: their band, their words, a small Web Faery credit (only here) */
+:root[data-wf-surf] .rb-foot { background: var(--s-band); border-top: 0; color: var(--s-onband); }
+:root[data-wf-surf] .rb-foot .fl, :root[data-wf-surf] .rb-foot .tracer-switch, :root[data-wf-surf] .rb-foot p:has(.tracer-switch) { display: none; }
+:root[data-wf-surf] .rb-foot p { font-family: var(--s-bfont); }
+:root[data-wf-surf] .wf-credit { margin-top: 6px !important; font-size: 13px !important; opacity: .85; }
+.wf-credit { display: none; }
+:root[data-wf-surf] .wf-credit { display: block; }
+
+/* the preview strip is a Web Faery tool, in their colors here */
+:root[data-wf-surf] .preview-pill, :root[data-wf-surf] .preview-flag, :root[data-wf-surf] .demo-list { background: var(--s-waitTint) !important; color: var(--s-ink) !important; border: 1px solid var(--s-hair) !important; font-family: var(--s-bfont) !important; text-transform: none !important; letter-spacing: 0 !important; border-radius: 8px !important; }
+:root[data-wf-surf] .skip-link, :root[data-wf-surf] .msg-dot { background: var(--s-waitFill) !important; color: var(--s-ink) !important; }
+:root[data-wf-surf] .demo-list > *:nth-child(n), :root[data-wf-surf] .demo-list button, :root[data-wf-surf] .demo-k { background: transparent !important; border: 0 !important; color: var(--s-ink) !important; font-family: var(--s-bfont) !important; text-transform: none !important; letter-spacing: 0 !important; }
+:root[data-wf-surf] .demo-list button:hover { background: var(--s-well) !important; }
+:root[data-wf-surf] :is(.kicker, h2.kicker, .p-card h2.kicker) { color: var(--s-soft) !important; font-family: var(--s-bfont) !important; }
+:root[data-wf-surf] :is(input, textarea, select) { color: var(--s-ink) !important; }
+:root[data-wf-surf] .demo-menu summary { background: var(--s-card) !important; border: 1px solid var(--s-field) !important; border-radius: 8px !important; box-shadow: none !important; color: var(--s-ink) !important; font-family: var(--s-bfont) !important; }
+:root[data-wf-surf] main.page svg { color: currentColor; }
+:root[data-wf-surf] .demo-menu summary .ico, :root[data-wf-surf] .demo-menu summary > * { background: var(--s-doneTint) !important; border: 0 !important; }
+:root[data-wf-surf] .demo-list { background: var(--s-card) !important; }
+
+/* "How it all works" cards: their tints for the old pastel heads, hairline edge, no offset shadow */
+:root[data-wf-surf] .wf-guide .gd-card { --gd: var(--s-doneTint); border: 1px solid var(--s-hair); border-radius: 14px; background: var(--s-card); box-shadow: none; }
+:root[data-wf-surf] .wf-guide .gd-pink { --gd: var(--s-needTint); } :root[data-wf-surf] .wf-guide .gd-yellow { --gd: var(--s-waitTint); }
+:root[data-wf-surf] .wf-guide .gd-lilac { --gd: var(--s-well); } :root[data-wf-surf] .wf-guide .gd-blue { --gd: var(--s-hair); }
+:root[data-wf-surf] .wf-guide .gd-head { border-bottom: 1px solid var(--s-hair); color: var(--s-ink); }
+:root[data-wf-surf] .wf-guide .gd-head h3 { color: var(--s-ink); }
+:root[data-wf-surf] .wf-guide .gd-steps li { background: var(--s-well); border-radius: 10px; }
+:root[data-wf-surf] .wf-guide .gd-steps li::before { background: var(--s-ink); color: var(--s-card); }
+:root[data-wf-surf] details > summary::before { border: 0 !important; border-radius: 6px !important; background: var(--s-doneTint) !important; color: var(--s-ink) !important; }
+:root[data-wf-surf] main.page :is(.ledger, .ledger > li, .pick, .open-btn) { border-color: var(--s-hair); }
+:root[data-wf-surf] main.page :is(button.pick, .pick) { color: var(--s-ink); }

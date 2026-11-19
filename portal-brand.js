@@ -110,10 +110,81 @@
     return { accent: hex, text: text, darkened: text !== hex, bar: contrast(hex, bar) >= BAR_RATIO ? hex : '' };
   }
 
+  /* ---------- brand surfaces (Nov 19 2026) ----------
+     surfaces(colors, accent): the client's whole palette as the portal's own surfaces, or null when the palette has no light
+     color, no dark color or no mid color to carry the buttons (then only the accent and fonts apply, as before).
+     Roles come from names when the name says it (band, on band, ink, soft, hair) and from lightness otherwise.
+     Every pair is checked and NUDGED WITHIN the palette (darker or lighter, same hue), never swapped for Web Faery's colors:
+       text on card, ground and well 4.5:1, the button's words on its fill and on hover 4.5:1, the header band's words 4.5:1,
+       small status words 4.5:1 on card and well, input edges 3:1.
+     Returns plain #rrggbb strings; notes lists every nudge made. */
+  const mix = (a, b, t) => { const x = parse(a), y = parse(b); return toHex(x.map((v, i) => v + (y[i] - v) * t)); };
+  function nudge(hex, bgs, ratio, toward) {
+    // step the color toward black (or white) in 2% mixes until it reads on every background; '' if it never does
+    for (let t = 0; t <= 1.0001; t += 0.02) { const c = mix(hex, toward, t); if (bgs.every((b) => contrast(c, b) >= ratio)) return c; }
+    return '';
+  }
+  function surfaces(colors, accent) {
+    const notes = [];
+    const list = (Array.isArray(colors) ? colors : []).map((c) => ({ name: String(c && c.name || ''), hex: String(c && c.hex || '').toLowerCase() }))
+      .filter((c) => parse(c.hex)).map((c) => Object.assign(c, { l: luminance(c.hex), sat: toHsl(parse(c.hex)).s }));
+    const named = (re, not) => list.find((c) => re.test(c.name) && !(not && not.test(c.name)));
+    const onband = named(/on[\s-]*band/i), band = named(/band|header|nav/i, /on[\s-]*band/i), hair = named(/hair|line|border|rule/i);
+    const inkN = named(/^ink$|^text$/i), softN = named(/soft|muted/i);
+    const used = new Set([onband, band, hair, inkN, softN].filter(Boolean));
+    const rest = list.filter((c) => !used.has(c));
+    const lights = rest.filter((c) => c.l >= 0.55).sort((a, b) => b.l - a.l);
+    const darks = rest.filter((c) => c.l < 0.05).sort((a, b) => a.l - b.l);
+    const mids = rest.filter((c) => c.l >= 0.05 && c.l < 0.55);
+    if (!lights.length || !(inkN || darks.length || band) || !mids.length) return null;
+    const WHITE = '#ffffff', BLACK = '#000000';
+    const paper0 = lights[0].hex;
+    const ground = lights[1] ? lights[1].hex : mix(paper0, BLACK, 0.05);
+    const card = mix(paper0, WHITE, 0.6);                  // cream cards: the lightest palette color, lifted toward white
+    const well = mix(ground, card, 0.5);
+    let ink = (inkN || darks[0] || band).hex;
+    const bgs = [card, ground, well];
+    if (!bgs.every((b) => contrast(ink, b) >= 4.5)) { const n = nudge(ink, bgs, 4.5, BLACK); if (!n) return null; notes.push('ink nudged'); ink = n; }
+    let soft = softN ? softN.hex : mix(ink, card, 0.28);
+    if (!bgs.every((b) => contrast(soft, b) >= 4.5)) { soft = nudge(soft, bgs, 4.5, BLACK) || ink; notes.push('soft nudged'); }
+    const bandHex = (band || darks.find((d) => d.hex !== ink) || { hex: ink }).hex;
+    if (luminance(bandHex) > 0.2) return null;
+    let on = onband ? onband.hex : card;
+    if (contrast(on, bandHex) < 4.5) { on = nudge(on, [bandHex], 4.5, WHITE) || card; notes.push('on-band nudged'); }
+    // the button: the accent if it is in the palette, else the first mid color; its words are the card color, else the ink
+    const acc = parse(accent) ? toHex(parse(accent)) : '';
+    const rank = (c) => (c.hex === acc ? 0 : 1) + (c.sat > 0.12 ? 0 : 2);
+    const mid = mids.slice().sort((a, b) => rank(a) - rank(b))[0];
+    let btn = mid.hex, btnInk = card;
+    if (contrast(btnInk, btn) < 4.5) {
+      if (contrast(ink, btn) >= 4.5) btnInk = ink;
+      else { const n = nudge(btn, [card], 4.5, BLACK); if (!n) return null; btn = n; notes.push('button nudged'); }
+    }
+    const bh = toHsl(parse(btn));
+    const deeper = mids.filter((c) => c.hex !== mid.hex && c.l < luminance(btn) && Math.abs(toHsl(parse(c.hex)).h - bh.h) < 35).sort((a, b) => b.l - a.l)[0];
+    let hover = deeper ? deeper.hex : mix(btn, BLACK, 0.22);
+    if (contrast(btnInk, hover) < 4.5) { hover = nudge(hover, [btnInk], 4.5, btnInk === card ? BLACK : WHITE) || btn; notes.push('hover nudged'); }
+    // quiet accents (waiting, needs you) are fills with ink words; their small-text shades are darkened until 4.5:1
+    const accs = mids.filter((c) => c.hex !== mid.hex && (!deeper || c.hex !== deeper.hex));
+    const a1 = (accs[0] || mid).hex, a2 = (accs[1] || accs[0] || mid).hex;
+    const fillOk = (f) => (contrast(ink, f) >= 4.5 ? f : nudge(f, [ink], 4.5, WHITE) || f);
+    const textOn = (c) => nudge(c, [card, well], 4.5, BLACK) || ink;
+    const edge = hair ? hair.hex : mix(ground, ink, 0.18);
+    const field = nudge(edge, [card], 3, ink) || ink;   // input edges 3:1
+    return {
+      ground, card, well, ink, soft, band: bandHex, onband: on, hair: edge, field,
+      btn, btnInk, hover,
+      done: textOn(btn), wait: textOn(a1), need: textOn(a2),
+      waitFill: fillOk(a1), needFill: fillOk(a2),
+      waitTint: mix(a1, card, 0.78), needTint: mix(a2, card, 0.78), doneTint: mix(btn, card, 0.86),
+      notes
+    };
+  }
+
   const WFBrand = Object.freeze({
     PAPERS: PAPERS.slice(), BAR: BAR, TEXT_RATIO: TEXT_RATIO, BAR_RATIO: BAR_RATIO, MIN_SATURATION: MIN_SATURATION, MIN_CHROMA: MIN_CHROMA,
     LIGHT_FLOOR: LIGHT_FLOOR,
-    parse: parse, luminance: luminance, contrast: contrast, hueOf: hueOf, darken: darken, pick: pick,
+    parse: parse, luminance: luminance, contrast: contrast, hueOf: hueOf, darken: darken, pick: pick, surfaces: surfaces,
   });
   if (typeof module === 'object' && module && module.exports) module.exports = WFBrand;
   else root.WFBrand = WFBrand;
