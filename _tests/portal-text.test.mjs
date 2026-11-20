@@ -541,6 +541,25 @@ const demoOn = /const DEMO = true;/.test(js);
   }
 }
 
+// ---- Launched clients and the agreement (Nov 20 2026, Tera) ----
+// At launch, settling_in, care and resting nothing asks for getting started, and the agreement row signs right in the portal.
+{
+  if (!/const LAUNCHED = \['launch', 'settling_in', 'care', 'resting'\]/.test(js)) fail('portal.js: the launched stages list is missing');
+  if (!/LAUNCHED\.includes\(str\(tl\.current, 20\)\) && x\.kind === 'start'/.test(js)) fail('portal.js: a launched client must never be handed a getting-started item');
+  const tAt = js.indexOf('function renderThings(');
+  const rt = js.slice(tAt, tAt + 5200);
+  const launchedBranch = rt.slice(rt.indexOf('} else if (LAUNCHED.includes(me.timeline.current)) {'), rt.indexOf('} else if (!me.start_open) {'));
+  if (!launchedBranch || /startLink\(/.test(launchedBranch)) fail('portal.js: the launched agreement row must not open the getting-started page');
+  if (!/signDialog\(sb\)/.test(launchedBranch) || !/'Sign it'/.test(launchedBranch)) fail('portal.js: the launched agreement row needs a Sign it button that opens the pop-up');
+  if (!/On file with Taya\. Want a copy\? Just ask\./.test(rt)) fail('portal.js: the file-only agreement row should say it is on file');
+  if (!/Not signed yet\. It’s one short page, on your getting-started page\./.test(rt) || !/startLink\('sign', 'Sign it', 'later'\)/.test(rt)) fail('portal.js: getting started keeps its own Sign it row');
+  const dAt = js.indexOf('function signDialog(');
+  const dg = js.slice(dAt, js.indexOf('function renderThings('));
+  if (!/role', 'dialog'/.test(dg) || !/autocomplete = 'name'/.test(dg) || !/type = 'checkbox'/.test(dg) || !/I have read and agree/.test(dg) || !/Escape/.test(dg)) fail('portal.js: the signing pop-up needs role dialog, a name field, the tick box and Escape');
+  if (!/The agreement was updated\. Please reload and read the new one\./.test(dg) || !/api\.signAgreement/.test(dg)) fail('portal.js: the signing pop-up should post agreement-sign and explain a 409');
+  if (!/'\/agreement-sign'/.test(js)) fail('portal.js: the agreement-sign route is missing');
+}
+
 if (failures.length) {
   console.error(`portal-text: ${failures.length} problem(s)`);
   for (const f of failures) console.error('  - ' + f);

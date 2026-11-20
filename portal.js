@@ -333,8 +333,10 @@
   };
 
   /* ================= the server (the only place that talks to it) ================= */
+  // (Nov 20 2026) once a client is launched nothing asks them to get started; they can still sign the agreement from their Web Faery page
+  const LAUNCHED = ['launch', 'settling_in', 'care', 'resting'];
   const KNOWN = ['signin', 'weak', 'current', 'same', 'input', 'code', 'signed_out', 'origin', 'no_care', 'not_found', 'slow_down', 'server', 'not_ready', 'too_big',
-    'over_balance', 'not_paid', 'refunded', 'expired'];
+    'over_balance', 'not_paid', 'refunded', 'expired', 'agreement_changed'];
   const fail = (code, status, retry) => { const e = new Error(code); e.code = code; e.status = status || 0; if (retry) e.retry = retry; return e; };
   const errorFrom = (status, data) => {
     let code = data && typeof data.error === 'string' && KNOWN.includes(data.error) ? data.error : '';
@@ -445,6 +447,7 @@
     passwordSet: (password, current) => postJSON('/password-set', current ? { password, current } : { password }, token),
     me: () => postJSON('/me', {}, token),
     logout: (key) => postJSON('/logout', {}, key),
+    signAgreement: (name, cur) => postJSON('/agreement-sign', { name: name, agreed: true, version: cur.version, sha256: cur.sha256 }, token),
     todo: (id, action, text) => postJSON('/todo', text == null ? { todo: id, action } : { todo: id, action, text }, token),
     approveSite: () => postJSON('/approve-site', {}, token), // (Oct 21 2026) Stage 5 final site review
     async file(thing, name) {
@@ -1869,7 +1872,7 @@
       note: d.note && str(d.note.text).trim() ? { text: str(d.note.text, 600).trim(), date: str(d.note.date, 30) } : null,
       list: {
         // email only since Oct 5 2026: a booking link for a call is never shown, even if an old one comes through
-        open: arr(list.open).map(item).filter((x) => x && x.id !== 'd:call').slice(0, 60),
+        open: arr(list.open).map(item).filter((x) => x && x.id !== 'd:call' && !(LAUNCHED.includes(str(tl.current, 20)) && x.kind === 'start')).slice(0, 60), // (Nov 20 2026) a launched client is never asked to get started
         done: arr(list.done).map((x) => ({ id: str(x && x.id, 40), title: str(x && x.title, 120) })).filter((x) => x.title).slice(0, 60)
       },
       timeline: {
@@ -1886,6 +1889,8 @@
       things: {
         draft: th.draft && safeUrl(th.draft.url) ? { url: safeUrl(th.draft.url), note: str(th.draft.note, 200) } : null,
         agreement: agreement && (agreement.file || agreement.signed_name) ? agreement : null,
+        agreement_current: th.agreement_current && /^\d{4}-\d{2}-\d{2}$/.test(str(th.agreement_current.version, 10)) && /^[a-f0-9]{64}$/.test(str(th.agreement_current.sha256, 64))
+          ? { version: str(th.agreement_current.version, 10), sha256: str(th.agreement_current.sha256, 64), url: 'https://webfaery.love/agreement/' + str(th.agreement_current.version, 10) + '.html' } : null,
         brand_sheet: !!th.brand_sheet, handoff_sheet: !!th.handoff_sheet,
         receipts: arr(th.receipts).map((r) => ({ name: str(r && r.name, 200), label: str(r && r.label, 120) || 'Receipt' })).filter((r) => r.name).slice(0, 20)
       },
@@ -3099,6 +3104,70 @@
     setHidden(sec, false);
   }
 
+  // (Nov 20 2026) the agreement, signed in a pop-up: a link to the words, a name, "I have read and agree", Sign.
+  function signDialog(opener) {
+    const cur = me.things.agreement_current || { version: '2026-11-13', sha256: '', url: 'https://webfaery.love/agreement/2026-11-13.html' };
+    const back = make('div', 'agr-back');
+    const box = make('div', 'agr-box');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'agr-h');
+    const h = make('h2', null, 'Our agreement'); h.id = 'agr-h';
+    const a = make('a', null, 'Read the agreement (opens in a new tab)');
+    a.href = cur.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const linkP = make('p'); linkP.append(a);
+    const lbl = make('label', null, 'Your full name');
+    const nm = make('input'); nm.type = 'text'; nm.maxLength = 120; nm.autocomplete = 'name'; nm.id = 'agr-name'; nm.required = true;
+    lbl.append(nm);
+    const cl = make('label', 'agr-check');
+    const cb = make('input'); cb.type = 'checkbox'; cb.id = 'agr-ok';
+    cl.append(cb, make('span', null, ' I have read and agree'));
+    const msg = make('p', 'hint'); msg.setAttribute('role', 'alert');
+    const go = make('button', 'btn small', 'Sign'); go.type = 'button';
+    const no = make('button', 'later', 'Close'); no.type = 'button';
+    const acts = make('div', 'agr-acts'); acts.append(go, no);
+    box.append(h, make('p', null, 'It is one short page. Read it, then type your name to sign.'), linkP, lbl, cl, msg, acts);
+    back.append(box);
+    document.body.append(back);
+    const close = () => { document.removeEventListener('keydown', onKey, true); back.remove(); if (opener && document.contains(opener)) opener.focus({ preventScroll: true }); };
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
+      if (ev.key === 'Tab') {
+        const f = Array.from(box.querySelectorAll('a, button, input')).filter((x) => !x.disabled);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); }
+        else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    back.addEventListener('pointerdown', (ev) => { if (ev.target === back) close(); });
+    no.addEventListener('click', close);
+    go.addEventListener('click', async () => {
+      const name = nm.value.trim().replace(/\s+/g, ' ');
+      if (!name) { msg.textContent = 'Please type your full name.'; nm.focus(); return; }
+      if (!cb.checked) { msg.textContent = 'Please tick “I have read and agree”.'; cb.focus(); return; }
+      msg.textContent = '';
+      go.disabled = true;
+      try {
+        let res;
+        if (DEMO) res = { signed_name: name, signed_on: new Date().toISOString().slice(0, 10), version: cur.version };
+        else res = await api.signAgreement(name, cur);
+        me.things.agreement = { file: false, signed_name: str(res && res.signed_name, 120) || name, signed_on: str(res && res.signed_on, 30), version: str(res && res.version, 40) || cur.version };
+        me.list.open = me.list.open.filter((x) => !(x.kind === 'start' && (x.start_step === 'sign' || x.derived)));
+        close();
+        renderList();
+        renderThings();
+        toast('Thank you, it is signed.');
+      } catch (e) {
+        go.disabled = false;
+        msg.textContent = e.code === 'agreement_changed' ? 'The agreement was updated. Please reload and read the new one.'
+          : e.code === 'input' ? 'Please check your name and the tick box, then try again.'
+          : e.code === 'signed_out' ? 'You were signed out. Please sign in again.'
+          : e.code === 'slow_down' ? 'That is a lot of tries for now. Try again in a bit.' : 'That didn’t go through. Try again?';
+      }
+    });
+    nm.focus();
+  }
+
   function renderThings() {
     const c = me.client;
     const th = me.things;
@@ -3128,8 +3197,16 @@
     if (th.agreement) {
       const a = th.agreement;
       const signed = a.signed_name ? 'Signed' + (a.signed_on ? ' ' + shortDate(a.signed_on) : '') + ' as ' + a.signed_name : 'Signed, thank you';
-      if (a.file) row('i-sign', 'Our agreement', signed, [fileButton('agreement', null, 'Open', 'agreement')]);
+      if (LAUNCHED.includes(me.timeline.current) && !a.signed_name) {
+        row('i-sign', 'Our agreement', 'On file with Taya. Want a copy? Just ask.', a.file ? [fileButton('agreement', null, 'Open', 'agreement')] : null);
+      } else if (a.file) row('i-sign', 'Our agreement', signed, [fileButton('agreement', null, 'Open', 'agreement')]);
       else row('i-sign', 'Our agreement', signed + '. Want a copy? Just ask.', null);
+    } else if (LAUNCHED.includes(me.timeline.current)) {
+      // (Nov 20 2026, Tera) launched: signing works right here, with no getting-started page and no questions
+      const sb = make('button', 'later', 'Sign it');
+      sb.type = 'button';
+      sb.addEventListener('click', () => signDialog(sb));
+      row('i-sign', 'Our agreement', 'Not signed yet. It takes a minute, right here.', me.things.agreement_current || DEMO ? [sb] : null, true);
     } else if (!me.start_open) {
       // nothing to sign until Taya has written back after their mockup
       row('i-sign', 'Our agreement', 'Nothing to sign yet. It comes later, once we’ve talked over email.', null, true);
