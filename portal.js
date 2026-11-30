@@ -698,6 +698,7 @@
     SURF_KEYS.forEach((k) => html.style.removeProperty('--s-' + k));
     html.style.removeProperty('--s-bfont');
     html.removeAttribute('data-wf-surf');
+    html.removeAttribute('data-wf-trail');
     const B = window.WFBrand;
     const s = brand && B && B.surfaces ? B.surfaces(brand.colors, brand.accent) : null;
     if (!s) return;
@@ -705,6 +706,9 @@
     html.style.setProperty('--s-bfont', BRAND_FONTS[brand.body] ? fontStack(brand.body) : 'system-ui, sans-serif');
     if (!BRAND_FONTS[brand.heading]) html.style.setProperty('--wf-b-hfont', fontStack(brand.body) || 'serif');
     html.setAttribute('data-wf-surf', '');
+    // (Nov 30 2026) their own cursor tracer (brand/wf-trail.js): Wild Rose is the palette that names Yarrow and Dusk
+    const named = (brand.colors || []).map((c) => String((c && c.name) || ''));
+    if (named.includes('Yarrow') && named.includes('Dusk')) html.setAttribute('data-wf-trail', 'wild-rose');
     const foot = $('#rb-foot');
     if (foot && !$('#wf-credit')) { const c = make('p', 'wf-credit', 'Your site, from Web Faery'); c.id = 'wf-credit'; foot.append(c); }
   }
