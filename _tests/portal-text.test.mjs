@@ -588,6 +588,49 @@ const demoOn = /const DEMO = true;/.test(js);
   if (!/'\/agreement-sign'/.test(js)) fail('portal.js: the agreement-sign route is missing');
 }
 
+// ---- Bookings in two tabs (Nov 30 2026) ----
+// Per client only (booking.two_tabs). Nothing is lost: every panel stays, and the sample turns it on only for ?brand=tera.
+{
+  for (const id of ['bk-views', 'bk-p-upcoming', 'bk-p-past', 'bk-p-canceled', 'bk-p-schedule', 'bk-p-hours', 'bk-p-services', 'bk-p-settings', 'bk-p-clients', 'b-bk-book', 'bk-av-week', 'bk-av-changes', 'bk-av-zone', 'b-bk-change', 'f-bk-hours', 'bk-av-list', 'bk-av-editor', 'bk-avs', 'b-bk-av-back', 'in-bk-find']) {
+    if (!html.includes(`id="${id}"`)) fail(`portal.html: #${id} is missing from Bookings`);
+  }
+  if (!/id="bk-views" hidden/.test(html)) fail('portal.html: the two-tab views start hidden, so nobody else sees them');
+  if (!/two_tabs: o\.two_tabs === true/.test(js)) fail('portal.js: two tabs only when the server sends booking.two_tabs true');
+  const sampleBk = fs.readFileSync(path.join(root, 'portal-sample-bookings.js'), 'utf8');
+  if (!/if \(window\.WFSampleBrand\) res\.booking\.two_tabs = true;/.test(sampleBk) || (sampleBk.match(/two_tabs/g) || []).length !== 1) fail('portal-sample-bookings.js: the sample turns two tabs on only for the brand preview');
+  for (const s of ["'Bookings' : 'Coming up'", "'Availability' : 'Hours'", "'Date changes' : 'Changes to your schedule'", "'Copy to other days'", "setAttribute('role', 'switch')", 'function renderAvList', 'function bkCompact', 'function filterBk']) {
+    if (!js.includes(s)) fail(`portal.js: the two-tab booking layout is missing ${s}`);
+  }
+  if (!/book: book,/.test(fs.readFileSync(path.join(root, 'portal-schedule.js'), 'utf8'))) fail('portal-schedule.js: Book for a client needs its own way in');
+}
+
+// ---- Booking insights (Nov 30 2026): counted from the overview, nothing made up ----
+{
+  const src = fs.readFileSync(path.join(root, 'portal-insights.js'), 'utf8');
+  if (!html.includes('id="bk-p-insights"') || !/<script src="portal-insights\.js\?v=/.test(html)) fail('portal.html: the Insights view or its script is missing');
+  if (/innerHTML|insertAdjacentHTML/.test(src)) fail('portal-insights.js: build with textContent only');
+  if (/[\u2013\u2014]/.test(src)) fail('portal-insights.js: an em or en dash');
+  const w = {};
+  new Function('window', 'document', src)(w, undefined);
+  const row = (day, status, extra) => Object.assign({ day: day, status: status || 'confirmed', service_name: 'Massage', when: 'Mon, Nov 30, 1:30 PM', email: 'a@example.test', canceled_by: '', noshow: null, client_reason: '' }, extra || {});
+  const data = { today: '2026-11-30', upcoming: [row('2026-12-02'), row('2026-12-03', 'pending')], noshowTool: false,
+    past: [row('2026-11-30'), row('2026-11-24', 'confirmed', { email: 'B@example.test ' }), row('2026-11-23'), row('2026-11-25', 'canceled', { canceled_by: 'client', client_reason: 'Sick' }),
+      row('2026-11-26', 'canceled', { canceled_by: 'unpaid' }), row('2026-11-18', 'canceled', { canceled_by: 'owner' })] };
+  const a = w.WFInsights.compute(data, 7);
+  if (a.from !== '2026-11-24' || a.visits !== 2 || a.canceled !== 1 || a.byThem !== 1 || a.noshows !== null || a.coming !== 1) fail('insights: the 7 day counts are wrong ' + JSON.stringify(a));
+  if (!a.before || a.before.visits !== 1 || a.before.canceled !== 1) fail('insights: the days before are wrong');
+  if (a.people.join() !== 'a@example.test,b@example.test' || a.reasons.join() !== 'Sick' || a.hours[0].key !== 13) fail('insights: people, reasons or hours are wrong');
+  if (w.WFInsights.compute(data, 60).before !== null) fail('insights: nothing before 60 days to compare with');
+  const ns = w.WFInsights.compute(Object.assign({}, data, { past: [row('2026-11-30', 'confirmed', { noshow: { state: 'none' } })] }), 30);
+  if (ns.visits !== 0 || ns.noshows !== 1) fail('insights: a marked no-show is not a visit');
+  const none = w.WFInsights.compute({ today: '2026-11-30', past: [], upcoming: [], noshowTool: true }, 30);
+  if (none.visits || none.canceled || none.noshows !== 0 || none.services.length) fail('insights: an empty diary counts as nothing');
+  const full = w.WFInsights.compute({ today: '2026-11-30', upcoming: [], noshowTool: false, past: Array.from({ length: 300 }, (_, i) => row(i < 299 ? '2026-11-28' : '2026-11-20')) }, 60);
+  if (!full.short || full.from !== '2026-11-21') fail('insights: a full list must say where the count really starts');
+  const n = w.WFInsights.newness(['x', 'y', 'z'], new Map([['x', '2026-11-29'], ['y', '2026-01-01']]), '2026-11-24');
+  if (n.fresh !== 1 || n.back !== 1 || n.unknown !== 1) fail('insights: new and returning are wrong');
+}
+
 if (failures.length) {
   console.error(`portal-text: ${failures.length} problem(s)`);
   for (const f of failures) console.error('  - ' + f);

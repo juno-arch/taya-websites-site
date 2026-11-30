@@ -3844,6 +3844,18 @@
   let bkMonthDays = [];
   let bkDay = '';            // the day open under the month
   const BK_TABS = ['upcoming', 'schedule', 'hours', 'services', 'settings', 'clients'];
+  /* (Nov 30 2026) Two tabs, per client: only when the overview says booking.two_tabs. Bookings (key 'upcoming': Coming up,
+     Past and Canceled as a list or the calendar, a filter, Book for a client, one compact row a booking with a menu, and
+     Insights, counted in portal-insights.js) and
+     Availability (key 'availability': a list that leads into key 'hours', the editor: weekly hours with a switch a day and copy
+     to other days, then date changes). Services, Settings and Your clients stay as quieter tabs. Everyone else keeps the
+     layout above, unchanged. */
+  const BK_VIEWS = ['upcoming', 'past', 'canceled', 'insights', 'schedule'];
+  // the key a tap on a tab opens: with two tabs, Availability opens its list first
+  const tabPick = (k) => (bkTwo && k === 'hours' ? 'availability' : k);
+  const BK_TWO_TABS = ['upcoming', 'hours', 'services', 'settings', 'clients'];
+  let bkTwo = false;
+  let bkWeekDirty = false;   // weekly hours changed on screen and not saved yet (two tabs only)
   const BK_DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
   const BK_WHERE = { studio: 'At your studio', home: 'Home visits', video: 'By video' };
   const BK_QTYPE = { text: 'Short answer', long: 'Longer answer', yesno: 'Yes or no', choice: 'Pick one' };
@@ -3865,7 +3877,7 @@
   function cleanBkRow(b) {
     if (!b || typeof b !== 'object' || !str(b.id)) return null;
     return {
-      id: str(b.id, 20), when: str(b.when, 60), starts_at: str(b.starts_at, 30), service_name: str(b.service_name, 80), minutes: +b.minutes || 0,
+      id: str(b.id, 20), day: str(b.day, 10), when: str(b.when, 60), starts_at: str(b.starts_at, 30), service_name: str(b.service_name, 80), minutes: +b.minutes || 0,
       location: str(b.location, 10), where: str(b.where, 400), address: str(b.address, 400), name: str(b.name, 120), email: str(b.email, 200),
       phone: str(b.phone, 40), note: str(b.note, 1000), status: str(b.status, 12), group_index: +b.group_index || 1, group_size: +b.group_size || 1,
       deposit: str(b.deposit, 20), paid: !!b.paid, canceled_by: str(b.canceled_by, 12),
@@ -3890,7 +3902,7 @@
     } : null);
     const st = o.settings && typeof o.settings === 'object' ? o.settings : {};
     return {
-      owner: { name: str(o.name, 80), active: !!o.active, zone: str(o.zone, 20), hours: cleanWeek(o.hours), locations: arr(o.locations).map((x) => str(x, 10)).filter((x) => BK_WHERE[x]),
+      owner: { name: str(o.name, 80), two_tabs: o.two_tabs === true, active: !!o.active, zone: str(o.zone, 20), hours: cleanWeek(o.hours), locations: arr(o.locations).map((x) => str(x, 10)).filter((x) => BK_WHERE[x]),
         payments: !!o.payments, payments_test: !!o.payments_test, sample: o.sample === true, feed_url: safeUrl(o.feed_url),
         today: /^\d{4}-\d{2}-\d{2}$/.test(str(o.today)) ? str(o.today) : todayISO, now: str(o.now, 30),
         settings: { notice_hours: +st.notice_hours || 0, horizon_days: +st.horizon_days || 60, buffer_min: +st.buffer_min || 0, cancel_window_hours: +st.cancel_window_hours || 0,
@@ -3939,21 +3951,30 @@
   }
   function renderBk() {
     const sec = $('#sec-bookings');
-    if (!bk) { sec.hidden = true; return; }
+    if (!bk) { sec.hidden = true; bkWeekDirty = false; return; }
     sec.hidden = false;
+    const relaid = applyBkLayout(bk.owner.two_tabs);
     $('#bk-off').hidden = bk.owner.active;
     $('#bk-test').hidden = !bk.owner.payments_test;
     $('#bk-sample').hidden = !bk.owner.sample; // (Nov 2 2026, ADD 39) practice bookings: the replay button
     $('#bk-zone').textContent = 'Times here are ' + (bk.owner.zone || 'Pacific') + ' time.';
     calLinks();
-    if (!sec.querySelector('#bk-up .bk-form')) {
+    if (relaid || !sec.querySelector('#bk-up .bk-form')) {
       $('#bk-up-empty').hidden = bk.upcoming.length > 0;
-      $('#bk-up').replaceChildren(...bk.upcoming.map((b) => bkRow(b, false)));
+      $('#bk-up').replaceChildren(...bk.upcoming.map((b) => bkTwo ? bkCompact(b, false) : bkRow(b, false)));
     }
-    $('#bk-past-wrap').hidden = !bk.past.length;
-    $('#bk-past').replaceChildren(...bk.past.map((b) => bkRow(b, true)));
+    $('#bk-past-wrap').hidden = bkTwo || !bk.past.length;
+    $('#bk-past').replaceChildren(...(bkTwo ? [] : bk.past.map((b) => bkRow(b, true))));
+    // two tabs: the same 60 days, split into visits and canceled
+    const done = bkTwo ? bk.past.filter((b) => b.status !== 'canceled') : [];
+    const gone = bkTwo ? bk.past.filter((b) => b.status === 'canceled') : [];
+    $('#bk-done').replaceChildren(...done.map((b) => bkCompact(b, true)));
+    $('#bk-gone').replaceChildren(...gone.map((b) => bkCompact(b, true)));
+    $('#bk-done-empty').hidden = done.length > 0;
+    $('#bk-gone-empty').hidden = gone.length > 0;
+    $('#bk-av-zone').textContent = 'Time zone: ' + (bk.owner.zone || 'Pacific') + ' time.';
     renderChanges();
-    if (!$('#f-bk-hours').contains(document.activeElement)) buildWeek($('#bk-week'), bk.owner.hours, '');
+    if (relaid || (!bkWeekDirty && !$('#f-bk-hours').contains(document.activeElement))) { buildWeek($('#bk-week'), bk.owner.hours, '', null, bkTwo); weekDirty(false); }
     if (!sec.querySelector('#bk-svcs .bk-form')) $('#bk-svcs').replaceChildren(...bk.services.map(svcRow));
     $('#bk-addons-wrap').hidden = !bk.addons;
     if (bk.addons && !sec.querySelector('#bk-addons-wrap .bk-form')) $('#bk-addons').replaceChildren(...bk.addons.list.map(addonRow));
@@ -3962,26 +3983,174 @@
     $('#bk-cals').replaceChildren(...bk.calendars.map(calRow));
     if (!$('#f-bk-set').contains(document.activeElement)) fillSettings();
     if (!$('#f-bk-x').contains(document.activeElement)) fillExtras();
+    if (bkTwo) { renderAvList(); filterBk(); }
     if (!bkTabsReady) {
       bkTabsReady = true;
       const h = hashTab();
       if (h) selectTab(h, false, true);
-    }
+      else if (relaid) selectTab(bkTab, false, true);
+    } else if (relaid) selectTab(bkTab, false, true);
+  }
+
+  // switch the section between the usual tabs and the two-tab layout; true when it changed
+  function applyBkLayout(two) {
+    if (two === bkTwo) return false;
+    bkTwo = two;
+    bkWeekDirty = false;
+    const sec = $('#sec-bookings');
+    sec.classList.toggle('bk-two', two);
+    $('#bk-tab-upcoming').textContent = two ? 'Bookings' : 'Coming up';
+    $('#bk-tab-hours').textContent = two ? 'Availability' : 'Hours';
+    $('#bk-tab-schedule').hidden = two;
+    $('#bk-p-schedule').setAttribute('aria-labelledby', two ? 'bk-tab-upcoming' : 'bk-tab-schedule');
+    $('#h-bk-changes').textContent = two ? 'Date changes' : 'Changes to your schedule';
+    // Availability reads weekly hours first, then the date changes
+    const week = $('#bk-av-week'), changes = $('#bk-av-changes');
+    $('#bk-av-editor').append(...(two ? [week, changes] : [changes, week]));
+    $('#bk-av-zone').hidden = !two;
+    $('#b-bk-av-back').hidden = !two;
+    if (!two) { $('#bk-av-list').hidden = true; $('#bk-av-editor').hidden = false; $('#b-bk-hours').disabled = false; $$('#bk-up .bk, #bk-past .bk').forEach((x) => x.classList.remove('bk-filtered')); }
+    return true;
+  }
+  function weekDirty(on) {
+    bkWeekDirty = on;
+    $('#bk-week-say').textContent = on ? 'Not saved yet. Tap Save your hours to keep your changes.' : '';
+    $('#b-bk-hours').disabled = bkTwo && !on; // two tabs: Save wakes up once something changed
+    const note = $('#bk-av-unsaved');
+    if (note) note.hidden = !on;
+  }
+
+  // ---- two tabs: the Availability list
+  const avTime = (t) => { const h = +t.slice(0, 2), m = t.slice(3, 5); return (h % 12 || 12) + ':' + m + ' ' + (h % 24 < 12 ? 'AM' : 'PM'); };
+  // days with the same times share a line: 'Tue to Thu, 10:00 AM to 4:00 PM'
+  function avLines(hours) {
+    const groups = [];
+    BK_DAYS.forEach(([k], i) => {
+      const words = (hours[k] || []).map((w) => avTime(w[0]) + ' to ' + avTime(w[1])).join(' and ');
+      if (!words) return;
+      let g = groups.find((x) => x.words === words);
+      if (!g) { g = { words: words, days: [] }; groups.push(g); }
+      g.days.push(i);
+    });
+    const short = (i) => BK_DAYS[i][1].slice(0, 3);
+    return groups.map((g) => {
+      const runs = [];
+      g.days.forEach((i) => { const r = runs[runs.length - 1]; if (r && r[r.length - 1] === i - 1) r.push(i); else runs.push([i]); });
+      return runs.map((r) => (r.length > 2 ? short(r[0]) + ' to ' + short(r[r.length - 1]) : r.map(short).join(', '))).join(', ') + ', ' + g.words;
+    });
+  }
+  function avRow(name, tag, lines, foot, onTap) {
+    const li = make('li', 'bk-av');
+    const b = make('button', 'bk-av-open'); b.type = 'button';
+    const head = make('span', 'bk-av-name', name);
+    if (tag) head.append(' ', make('span', 'bk-av-tag', tag));
+    b.append(head);
+    (lines.length ? lines : ['Closed all week']).forEach((t) => b.append(make('span', 'bk-av-line', t)));
+    const f = make('span', 'bk-av-line bk-av-foot-line');
+    f.append(icon(foot.icon, 'bk-av-i'), make('span', null, foot.words));
+    b.append(f);
+    b.addEventListener('click', onTap);
+    li.append(b);
+    return li;
+  }
+  function renderAvList() {
+    const n = bk.time_off.length + bk.overrides.length + bk.repeats.filter((r) => r.next !== null).length;
+    const main = avRow('Weekly hours', 'Default', avLines(bk.owner.hours), { icon: 'i-globe', words: (bk.owner.zone || 'Pacific') + ' time' + (n ? ' · ' + n + (n === 1 ? ' date change' : ' date changes') + ' coming up' : '') },
+      () => { selectTab('hours', false, false); focusEl($('#bk-av-week .small-h'), true); });
+    main.firstChild.dataset.av = 'week';
+    const un = make('span', 'bk-av-line bk-av-unsaved', 'You have changes that aren’t saved yet.'); un.id = 'bk-av-unsaved'; un.hidden = !bkWeekDirty;
+    main.firstChild.append(un);
+    // a service that keeps its own times: the row opens that service's editor, where those times live
+    const own = bk.services.filter((s) => s.hours).map((s) => avRow(s.name, '', avLines(s.hours), { icon: 'i-cal', words: 'Only for this service' + (s.active ? '' : ' (off, not shown)') }, () => {
+      selectTab('services', false, false);
+      const li = $$('#bk-svcs > li')[bk.services.indexOf(s)];
+      if (li) openSvc(s, li);
+    }));
+    $('#bk-avs').replaceChildren(main, ...own);
+  }
+
+  // ---- two tabs: one compact row a booking (tap for the details, a menu for what you can do), and the filter
+  function bkCompact(b, past) {
+    const li = bkRow(b, past);
+    li.classList.add('bk-c');
+    li.dataset.find = [b.name, b.email, b.service_name, b.when].join(' ').toLowerCase();
+    const rest = make('div', 'bk-more'); rest.id = 'bk-more-' + b.id; rest.hidden = true;
+    const head = li.querySelector('.o-head');
+    const heads = li.querySelector('.bk-heads');
+    rest.append(...Array.from(li.children).filter((x) => x !== head && x !== heads));
+    const open = make('button', 'bk-open'); open.type = 'button';
+    open.setAttribute('aria-expanded', 'false'); open.setAttribute('aria-controls', rest.id);
+    const parts = b.when.split(' at ');
+    const when = make('span', 'bk-c-when'); when.append(make('span', 'o-date', parts[0]), make('span', 'bk-c-time', parts.slice(1).join(' at ')));
+    const what = make('span', 'bk-c-what');
+    what.append(make('span', 'bk-svc', b.service_name + (b.group_size > 1 ? ' (' + b.group_index + ' of ' + b.group_size + ')' : '')), make('span', 'bk-c-who', 'with ' + b.name));
+    const flag = b.status === 'canceled' ? (b.canceled_by === 'owner' ? 'You canceled it' : 'They canceled') : b.status === 'pending' ? 'Not confirmed yet' : '';
+    if (flag) what.append(make('span', 'bk-c-flag', flag));
+    open.append(when, what);
+    const details = (on) => { rest.hidden = !on; open.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+    open.addEventListener('click', () => details(rest.hidden));
+    const dots = make('button', 'bk-dots', '⋯'); dots.type = 'button';
+    dots.setAttribute('aria-label', 'Options for ' + b.name + '’s booking on ' + b.when);
+    dots.setAttribute('aria-expanded', 'false');
+    const menu = make('ul', 'bk-menu'); menu.hidden = true; menu.id = 'bk-menu-' + b.id; dots.setAttribute('aria-controls', menu.id);
+    const item = (label, el) => { const x = make('li'); x.append(el); menu.append(x); el.classList.add('bk-mi'); el.textContent = label; return el; };
+    const act = (label, fn) => { const m = make('button'); m.type = 'button'; item(label, m).addEventListener('click', () => { closeMenus(); fn(); }); };
+    act('See the details', () => { details(true); focusEl(open); });
+    // the row's own buttons do the work, so Move, Cancel and No-show behave exactly as before
+    Array.from(rest.querySelectorAll('.o-act .open-btn')).forEach((btn) => act(btn.textContent === 'No-show' ? 'Mark as a no-show' : btn.textContent, () => { details(true); btn.click(); }));
+    const mail = make('a'); mail.href = 'mailto:' + b.email; item('Email them', mail);
+    if (b.phone) { const tel = make('a'); tel.href = 'tel:' + digits(b.phone); item('Call them', tel); }
+    dots.addEventListener('click', () => { const was = menu.hidden; closeMenus(); menu.hidden = !was; dots.setAttribute('aria-expanded', was ? 'true' : 'false'); if (was) menu.querySelector('.bk-mi').focus(); });
+    menu.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); closeMenus(); dots.focus(); } });
+    const row = make('div', 'bk-c-row'); row.append(open, dots, menu);
+    head.replaceWith(row);
+    li.append(rest);
+    return li;
+  }
+  function closeMenus() {
+    $$('#sec-bookings .bk-menu').forEach((m) => { m.hidden = true; });
+    $$('#sec-bookings .bk-dots').forEach((d) => d.setAttribute('aria-expanded', 'false'));
+  }
+  function filterBk() {
+    const q = $('#in-bk-find').value.trim().toLowerCase();
+    let shown = 0, all = 0;
+    $$('#sec-bookings .bk-c').forEach((li) => {
+      const hit = !q || li.dataset.find.includes(q);
+      li.classList.toggle('bk-filtered', !hit);
+      if (li.closest('#bk-p-' + bkTab)) { all++; if (hit) shown++; }
+    });
+    $('#bk-find-say').textContent = q && ['upcoming', 'past', 'canceled'].includes(bkTab) ? (shown ? shown + ' of ' + all + ' shown.' : 'No bookings here match that.') : '';
   }
 
   // ---- the tabs
-  const hashTab = () => { const m = /^#bookings-([a-z]+)$/.exec(location.hash || ''); const k = m && m[1] === 'calendars' ? 'settings' : m && m[1] === 'calendar' ? 'schedule' : m && m[1]; return k && BK_TABS.includes(k) ? k : ''; }; // #bookings-calendars (the old tab) opens Settings, #bookings-calendar (the old Calendar tab, Nov 18 2026) opens Schedule
+  const hashTab = () => { const m = /^#bookings-([a-z]+)$/.exec(location.hash || ''); const k = m && m[1] === 'calendars' ? 'settings' : m && m[1] === 'calendar' ? 'schedule' : m && m[1]; return k && (k === 'availability' || BK_TABS.includes(k) || BK_VIEWS.includes(k)) ? k : ''; }; // #bookings-calendars (the old tab) opens Settings, #bookings-calendar (the old Calendar tab, Nov 18 2026) opens Schedule
   function selectTab(key, focus, fromHash) {
-    if (!BK_TABS.includes(key)) key = 'upcoming';
+    if (!bkTwo && key === 'availability') key = 'hours';
+    if (!BK_TABS.includes(key) && !(bkTwo && (BK_VIEWS.includes(key) || key === 'availability'))) key = 'upcoming';
     bkTab = key;
+    const tab = bkTwo && BK_VIEWS.includes(key) ? 'upcoming' : key === 'availability' ? 'hours' : key; // the tab that shows as chosen
+    const panel = key === 'availability' ? 'hours' : key;
+    $('#bk-av-list').hidden = key !== 'availability';
+    $('#bk-av-editor').hidden = key === 'availability';
+    closeMenus();
     $$('#sec-bookings .bk-tab').forEach((t) => {
-      const on = t.dataset.tab === key;
+      const on = t.dataset.tab === tab;
       t.setAttribute('aria-selected', on ? 'true' : 'false');
       t.tabIndex = on ? 0 : -1;
     });
-    $$('#sec-bookings .bk-panel').forEach((p) => { p.hidden = p.id !== 'bk-p-' + key; });
+    $$('#sec-bookings .bk-panel').forEach((p) => { p.hidden = p.id !== 'bk-p-' + panel; });
+    $('#bk-views').hidden = !(bkTwo && tab === 'upcoming');
+    $$('#bk-views [data-view]').forEach((v) => v.setAttribute('aria-pressed', v.dataset.view === key ? 'true' : 'false'));
+    $$('#bk-views [data-shape]').forEach((v) => v.setAttribute('aria-pressed', (v.dataset.shape === 'schedule') === (key === 'schedule') ? 'true' : 'false'));
+    $('#bk-find').hidden = key === 'schedule' || key === 'insights';
+    $$('#bk-views .bk-shape, #b-bk-book').forEach((x) => { x.hidden = key === 'insights'; });
+    if (key === 'insights' && bk && window.WFInsights) window.WFInsights.show();
+    if (bkTwo && bk) filterBk();
+    if (bkTwo) $('#bk-tab-upcoming').setAttribute('aria-controls', 'bk-p-' + (tab === 'upcoming' ? key : 'upcoming'));
+    else $('#bk-tab-upcoming').setAttribute('aria-controls', 'bk-p-upcoming');
+    $('#bk-zone').hidden = bkTwo && tab === 'hours'; // Availability shows its own time zone
     if (!fromHash) { try { history.replaceState(null, '', location.pathname + location.search + '#bookings-' + key); } catch (e) { /* fine */ } }
-    if (focus) focusEl($('#bk-tab-' + key));
+    if (focus) focusEl($('#bk-tab-' + tab));
     if (key === 'schedule' && bk && window.WFSchedule) window.WFSchedule.show(); // (Oct 22 2026) the Day and Week grid, portal-schedule.js
     if (key === 'clients' && bk) loadClients(false);
   }
@@ -3990,22 +4159,23 @@
   if ($('#b-bk-sample')) $('#b-bk-sample').addEventListener('click', async () => {
     const btn = $('#b-bk-sample'), say = $('#bk-sample-say');
     btn.disabled = true; say.textContent = '';
-    try { await bookCall('/sample-reset', {}); say.textContent = 'Back to the practice set.'; await loadBookings(); } catch (_) { say.textContent = 'That did not work. Try once more.'; }
+    try { await bookCall('/sample-reset', {}); weekDirty(false); say.textContent = 'Back to the practice set.'; await loadBookings(); } catch (_) { say.textContent = 'That did not work. Try once more.'; }
     btn.disabled = false;
   });
   // (Nov 18 2026) the month grid and a day's hours / days off now sit inside the Schedule tab: it asks for them through here
   window.WFBk = { month: (m) => loadMonth(m), monthOn: () => bkMonth, dayInfo: async (date) => { bkDay = date; await loadMonth(date.slice(0, 7)); if (bkDay === date && bkMonth === date.slice(0, 7)) renderDayInfo(false); else $('#bk-dayinfo').hidden = true; },
     dayInfoOff: () => { bkDay = ''; $('#bk-dayinfo').hidden = true; }, call: bookCall, select: (k) => selectTab(k, true, false), data: () => bk, toast: (t) => toast(t), reload: () => loadBookings(), change: (opener, date) => openChange(opener, { date: date }), signedOut: () => quietSignOut(false) };
   function onTabKey(ev) {
-    const i = BK_TABS.indexOf(bkTab);
+    const tabs = bkTwo ? BK_TWO_TABS : BK_TABS;
+    const i = tabs.indexOf(ev.currentTarget.dataset.tab);
     let n = -1;
-    if (ev.key === 'ArrowRight') n = (i + 1) % BK_TABS.length;
-    else if (ev.key === 'ArrowLeft') n = (i + BK_TABS.length - 1) % BK_TABS.length;
+    if (ev.key === 'ArrowRight') n = (i + 1) % tabs.length;
+    else if (ev.key === 'ArrowLeft') n = (i + tabs.length - 1) % tabs.length;
     else if (ev.key === 'Home') n = 0;
-    else if (ev.key === 'End') n = BK_TABS.length - 1;
+    else if (ev.key === 'End') n = tabs.length - 1;
     if (n < 0) return;
     ev.preventDefault();
-    selectTab(BK_TABS[n], true, false);
+    selectTab(tabPick(tabs[n]), true, false);
   }
 
   // ---- coming up
@@ -4690,23 +4860,37 @@
     const a = make('input'); a.type = 'time'; a.step = 900; a.value = win[0]; a.className = 'keeps'; a.setAttribute('aria-label', 'From');
     const b = make('input'); b.type = 'time'; b.step = 900; b.value = win[1] === '24:00' ? '23:45' : win[1]; b.className = 'keeps'; b.setAttribute('aria-label', 'Until');
     const rm = make('button', 'later', 'Remove'); rm.type = 'button';
-    rm.addEventListener('click', () => { const day = row.parentElement; row.remove(); syncDay(day); });
+    rm.addEventListener('click', () => {
+      const day = row.parentElement, box = day.closest('.bk-day'); row.remove(); syncDay(day);
+      const sw = box.querySelector('.bk-switch');
+      if (sw) { weekDirty(true); focusEl(day.children.length ? box.querySelector('.bk-add') : sw); }
+    });
     row.append(a, make('span', 'bk-to', 'to'), b, rm);
     return row;
   }
   function syncDay(list) {
     const box = list.closest('.bk-day');
+    const sw = box.querySelector('.bk-switch');
     box.querySelector('.bk-closed').hidden = list.children.length > 0;
     box.querySelector('.bk-add').hidden = list.children.length >= 4;
+    if (sw) { // two tabs: the switch says whether the day is open; a closed day offers only the switch
+      sw.checked = list.children.length > 0;
+      if (!sw.checked) box.querySelector('.bk-add').hidden = true;
+      box.querySelector('.bk-copy').hidden = !sw.checked;
+      if (!sw.checked) closeCopy(box);
+    }
     $$('.bk-win', list).forEach((r) => {
       const name = box.dataset.name;
       const [a, b] = $$('input', r);
       a.setAttribute('aria-label', name + ', from');
       b.setAttribute('aria-label', name + ', until');
-      r.querySelector('button').setAttribute('aria-label', 'Remove these ' + name + ' hours');
+      const rm = r.querySelector('button');
+      rm.setAttribute('aria-label', 'Remove these ' + name + ' hours');
+      if (sw) { rm.textContent = '×'; rm.classList.add('bk-ic'); rm.title = 'Remove'; }
     });
   }
-  function buildWeek(container, hours, closedWord, days) {
+  function buildWeek(container, hours, closedWord, days, rich) {
+    container.classList.toggle('bk-rich', !!rich);
     container.replaceChildren(...(days || BK_DAYS).map(([k, name]) => {
       const box = make('div', 'bk-day');
       box.dataset.day = k;
@@ -4719,9 +4903,83 @@
       add.setAttribute('aria-label', 'Add hours on ' + name);
       add.addEventListener('click', () => { const r = hoursRow(['10:00', '16:00']); list.append(r); syncDay(list); focusEl(r.querySelector('input')); });
       box.append(add);
+      if (rich) richDay(container, box, list, add, name);
       syncDay(list);
       return box;
     }));
+  }
+  // two tabs: a switch for the day (off keeps its times in case it goes back on) and Copy to other days. Nothing saves until Save.
+  function richDay(container, box, list, add, name) {
+    const lab = make('label', 'bk-swrow');
+    const sw = make('input', 'bk-switch'); sw.type = 'checkbox'; sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-label', 'Open on ' + name);
+    lab.append(sw, box.querySelector('.bk-dayname'));
+    box.prepend(lab);
+    let kept = [];
+    sw.addEventListener('change', () => {
+      if (sw.checked) (kept.length ? kept : [['10:00', '16:00']]).forEach((w) => list.append(hoursRow(w)));
+      else { kept = rowsOf(list); list.replaceChildren(); }
+      syncDay(list);
+      weekDirty(true);
+    });
+    add.addEventListener('click', () => weekDirty(true));
+    add.textContent = '+';
+    add.classList.add('bk-ic'); add.title = 'Add hours';
+    const copy = make('button', 'later bk-copy bk-ic'); copy.type = 'button'; copy.title = 'Copy to other days';
+    copy.append(icon('i-copy', 'bk-copy-i'));
+    copy.setAttribute('aria-label', 'Copy ' + name + ' hours to other days');
+    copy.setAttribute('aria-expanded', 'false');
+    copy.addEventListener('click', () => {
+      if (box.querySelector('.bk-copybox')) { closeCopy(box); return; }
+      $$('.bk-day', container).forEach(closeCopy);
+      openCopy(container, box, copy, name);
+    });
+    const acts = make('div', 'bk-dayacts');
+    acts.append(add, copy);
+    box.append(acts);
+  }
+  const rowsOf = (list) => $$('.bk-win', list).map((r) => $$('input', r).map((i) => i.value));
+  function closeCopy(box) {
+    const f = box.querySelector('.bk-copybox');
+    if (f) f.remove();
+    const b = box.querySelector('.bk-copy');
+    if (b) b.setAttribute('aria-expanded', 'false');
+  }
+  function openCopy(container, box, opener, name) {
+    const set = make('fieldset', 'bk-copybox');
+    set.append(make('legend', null, 'Copy ' + name + '’s hours to'));
+    const check = (label) => { const l = make('label', 'dc-check'); const c = make('input'); c.type = 'checkbox'; l.append(c, make('span', null, label)); set.append(l); return c; };
+    const all = check('Every other day');
+    const picks = BK_DAYS.filter(([k]) => k !== box.dataset.day).map(([k, n]) => { const c = check(n); c.value = k; return c; });
+    all.addEventListener('change', () => picks.forEach((c) => { c.checked = all.checked; }));
+    picks.forEach((c) => c.addEventListener('change', () => { all.checked = picks.every((x) => x.checked); }));
+    const btns = make('div', 'dc-btns');
+    const yes = make('button', 'btn small', 'Copy'); yes.type = 'button';
+    const no = make('button', 'later', 'Close'); no.type = 'button';
+    const shut = () => { closeCopy(box); focusEl(opener); };
+    yes.addEventListener('click', () => {
+      const chosen = picks.filter((c) => c.checked).map((c) => c.value);
+      if (!chosen.length) { focusEl(all); return; }
+      const wins = rowsOf(box.querySelector('.bk-wins'));
+      const names = [];
+      chosen.forEach((k) => {
+        const other = container.querySelector('.bk-day[data-day="' + k + '"]');
+        const list = other.querySelector('.bk-wins');
+        list.replaceChildren(...wins.map((w) => hoursRow(w)));
+        syncDay(list);
+        names.push(other.dataset.name);
+      });
+      shut();
+      weekDirty(true);
+      $('#bk-week-say').textContent = 'Copied to ' + names.join(', ') + '. Tap Save your hours to keep it.';
+    });
+    no.addEventListener('click', shut);
+    set.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); shut(); } });
+    btns.append(yes, no);
+    set.append(btns);
+    box.append(set);
+    opener.setAttribute('aria-expanded', 'true');
+    focusEl(all);
   }
   function collectWeek(container) {
     const hours = {};
@@ -4740,6 +4998,7 @@
     setBusy(btn, true, 'Saving…');
     try {
       await bookCall('/hours', { hours });
+      weekDirty(false);
       toast('Saved. New bookings fit inside these hours.');
       await loadBookings();
     } catch (e) {
@@ -4747,7 +5006,7 @@
       const day = BK_DAYS.find(([k]) => k === e.field);
       err.textContent = day ? 'Check ' + day[1] + ': each start comes before its end, in quarter hours, without overlapping.' : bkWords(e);
       err.hidden = false;
-    } finally { setBusy(btn, false, 'Save your hours'); }
+    } finally { setBusy(btn, false, 'Save your hours'); btn.disabled = bkTwo && !bkWeekDirty; }
   }
 
   // ---- services
@@ -5352,12 +5611,20 @@
   }
   function wireBookings() {
     $('#f-bk-hours').addEventListener('submit', onBkHours);
+    // two tabs: typing a time marks the week as not saved, so a reload of the overview leaves it on screen
+    $('#bk-week').addEventListener('input', (ev) => { if (bkTwo && ev.target.type === 'time') weekDirty(true); });
+    $$('#bk-views .bk-view').forEach((v) => v.addEventListener('click', () => { if (bk) selectTab(v.dataset.view || (v.dataset.shape === 'schedule' ? 'schedule' : 'upcoming'), false, false); }));
+    $('#in-bk-find').addEventListener('input', filterBk);
+    $('#b-bk-av-back').addEventListener('click', () => { selectTab('availability', false, false); focusEl($('#bk-avs .bk-av-open')); });
+    $('#b-bk-av-change').addEventListener('click', (ev) => { if (bk) openChange(ev.currentTarget, {}); });
+    document.addEventListener('click', (ev) => { if (!ev.target.closest('.bk-dots, .bk-menu')) closeMenus(); });
+    $('#b-bk-book').addEventListener('click', () => { if (!bk || !window.WFSchedule) return; selectTab('schedule', false, false); window.WFSchedule.book(); });
     $('#b-bk-svc-new').addEventListener('click', () => { if (bk) openSvc(null, null); });
     $('#b-bk-addon-new').addEventListener('click', () => { if (bk && bk.addons) openAddon(null, null); });
     $('#b-bk-feed').addEventListener('click', () => copyFeed(false));
     $('#b-bk-feed-new').addEventListener('click', () => copyFeed(true));
     $$('#sec-bookings .bk-tab').forEach((t) => {
-      t.addEventListener('click', () => selectTab(t.dataset.tab, false, false));
+      t.addEventListener('click', () => selectTab(tabPick(t.dataset.tab), false, false));
       t.addEventListener('keydown', onTabKey);
     });
     window.addEventListener('hashchange', () => { const h = hashTab(); if (h && bk) selectTab(h, false, true); });

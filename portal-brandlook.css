@@ -106,6 +106,30 @@ html[data-wf-surf], html[data-wf-surf] body { background: var(--s-ground) !impor
 :root[data-wf-surf] .bk-tab { background: var(--s-card) !important; border: 1px solid var(--s-field) !important; color: var(--s-ink) !important; font: 500 14px var(--s-bfont); letter-spacing: 0; text-transform: none; box-shadow: none; }
 :root[data-wf-surf] .bk-tab:nth-child(n) { background: var(--s-card) !important; }
 :root[data-wf-surf] .bk-tab[aria-selected="true"] { background: var(--s-ink) !important; color: var(--s-card) !important; border-color: var(--s-ink) !important; }
+/* the two-tab booking layout: two plain buttons, then three quiet underlined tabs; their colors */
+:root[data-wf-surf] .bk-two .bk-tabs { background: none; border: 0; box-shadow: none; }
+:root[data-wf-surf] .bk-two :is(#bk-tab-services, #bk-tab-settings, #bk-tab-clients) { background: transparent !important; color: var(--s-ink) !important; border: 0 !important; border-bottom: 2px solid var(--s-hair) !important; border-radius: 0 !important; }
+:root[data-wf-surf] .bk-two :is(#bk-tab-services, #bk-tab-settings, #bk-tab-clients)[aria-selected="true"] { border-bottom-color: var(--s-ink) !important; font-weight: 700; }
+:root[data-wf-surf] .bk-two :is(#bk-tab-upcoming, #bk-tab-hours) { font-size: 17px; }
+:root[data-wf-surf] .bk-view { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; color: var(--s-soft); font: 500 15px var(--s-bfont); letter-spacing: 0; text-transform: none; }
+:root[data-wf-surf] .bk-view[aria-pressed="true"] { color: var(--s-ink); border-bottom-color: var(--s-btn); }
+:root[data-wf-surf] .bk-two input.bk-switch { background: var(--s-well) !important; border: 1px solid var(--s-field) !important; border-radius: 13px !important; box-shadow: none; }
+:root[data-wf-surf] .bk-two input.bk-switch:checked { background: var(--s-btn) !important; border-color: var(--s-btn) !important; }
+:root[data-wf-surf] .bk-two input.bk-switch:checked::after { background: var(--s-card); }
+:root[data-wf-surf] .bk-week.bk-rich .bk-day { background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--s-hair) !important; border-radius: 0 !important; box-shadow: none !important; }
+:root[data-wf-surf] .bk-week.bk-rich .bk-day:last-child { border-bottom: 0 !important; }
+:root[data-wf-surf] :is(.bk-av-open, .bk-open) { background: transparent; border: 0; border-radius: 0; box-shadow: none; color: var(--s-ink); font-family: var(--s-bfont); letter-spacing: 0; text-transform: none; }
+:root[data-wf-surf] .bk-av-open:hover { background: var(--s-well); }
+:root[data-wf-surf] .bk-avs { background: var(--s-card); border-color: var(--s-hair); }
+:root[data-wf-surf] .bk-dots { background: transparent; border: 1px solid var(--s-hair); border-radius: 8px; box-shadow: none; color: var(--s-ink); }
+:root[data-wf-surf] .bk-menu { background: var(--s-card); border-color: var(--s-field); }
+:root[data-wf-surf] .bk-mi { background: transparent; border: 0; box-shadow: none; color: var(--s-ink); font-family: var(--s-bfont); letter-spacing: 0; text-transform: none; }
+:root[data-wf-surf] .bk-mi:hover { background: var(--s-well); }
+:root[data-wf-surf] :is(.ins-tile, .ins-card) { background: var(--s-card); border-color: var(--s-hair); }
+:root[data-wf-surf] .ins-bar { background: var(--s-well); }
+:root[data-wf-surf] .ins-fill { background: var(--s-btn); }
+:root[data-wf-surf] main.page .bk-two ul.bks > li.bk-c { border-radius: 0 !important; }
+:root[data-wf-surf] main.page .bk-two fieldset.bk-copybox { border: 1px solid var(--s-field) !important; border-image: none !important; border-radius: 10px !important; }
 :root[data-wf-surf] .row-link .go { background: var(--s-doneTint) !important; border: 0 !important; box-shadow: none; }
 :root[data-wf-surf] .bkit-chip { border: 1px solid var(--s-hair) !important; font-family: var(--s-bfont); text-transform: none; letter-spacing: 0; }
 :root[data-wf-surf] .bkit-chip:not([style]) { background: var(--s-well); }

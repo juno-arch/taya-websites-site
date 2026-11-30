@@ -361,6 +361,7 @@
       past: past.map(function (b) { return ownerRow(B, b); }),
       time_off: B.timeOff.filter(function (t) { return t.to >= T; }).sort(function (x, y) { return x.from < y.from ? -1 : 1; }).map(function (t) { return { id: t.id, label: offLabel(t), note: t.note, from: t.from, to: t.to, all_day: t.allDay, start: t.start, end: t.end }; })
     };
+    if (window.WFSampleBrand) res.booking.two_tabs = true; // preview only (?brand=tera): the Bookings and Availability layout
     if (B.switches.addons_on) { res.booking.addons_on = true; res.booking.addons_max = 12; res.addons = B.addons.map(function (a) { return { id: a.id, name: a.name, description: a.description, price_cents: a.price_cents, active: a.active, services: a.services.slice() }; }); }
     return res;
   });

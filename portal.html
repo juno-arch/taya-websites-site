@@ -32,7 +32,7 @@
 <link rel="stylesheet" href="fonts/brand/brand-fonts.css?v=20261104a">
 <link rel="stylesheet" href="wf-tokens.css?v=20261110e">
 <link rel="stylesheet" href="wf-backend.css?v=20261110e">
-<link rel="stylesheet" href="portal.css?v=20261130a">
+<link rel="stylesheet" href="portal.css?v=20261130t">
 <link rel="stylesheet" href="portal-rich.css?v=20261020a">
 <link rel="stylesheet" href="portal-modal.css?v=20261130s">
 <link rel="stylesheet" href="portal-schedule.css?v=20261119a">
@@ -63,7 +63,7 @@
 <link rel="stylesheet" href="reband.css?v=20261112h">
 <link rel="stylesheet" href="reband-app.css?v=20261112a">
 <link rel="stylesheet" href="reband-portal.css?v=20261130a">
-<link rel="stylesheet" href="portal-brandlook.css?v=20261130a">
+<link rel="stylesheet" href="portal-brandlook.css?v=20261130t">
 </head>
 <body>
 <!-- coded pastel stickers in the margins of wide screens only, behind everything (ceiling.css); none on a phone -->
@@ -78,6 +78,7 @@
   <symbol id="i-wax" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" mask="url(#m-wax)"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/></symbol>
   <symbol id="i-wan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" mask="url(#m-wan)"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v11H9zM15 9V4H5v11h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-mushroom" viewBox="0 0 24 24"><path d="M9.5 14.5c-.4 2.6-.9 4.6-1.6 5.7-.3.5.1 1.1.7 1.1h6.8c.6 0 1-.6.7-1.1-.7-1.1-1.2-3.1-1.6-5.7z" fill="#fff6e4" stroke="#3b2147" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.6 13.6C2.6 7.6 6.8 3 12 3s9.4 4.6 9.4 10.6c0 .6-.5 1-1 1H3.6c-.5 0-1-.4-1-1z" fill="#f08a7e" stroke="#3b2147" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="9.6" r="1.7" fill="#fff6e4"/><circle cx="14.2" cy="7.4" r="1.4" fill="#fff6e4"/><circle cx="16.6" cy="11.4" r="1.2" fill="#fff6e4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8.5 8.5M17 13.5V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -134,10 +135,11 @@
 <script src="portal-rich.js?v=20261020a"></script>
 <script src="portal-brand.js?v=20261130a"></script>
 <script src="portal-modal.js?v=20261119a"></script>
-<script src="portal-schedule.js?v=20261130s"></script>
+<script src="portal-schedule.js?v=20261130t"></script>
+<script src="portal-insights.js?v=20261130t"></script>
 <script src="portal-alerts.js?v=20261115a"></script>
 <script src="wf-videos.js?v=20261119a"></script>
-<script src="portal.js?v=20261130s"></script>
+<script src="portal.js?v=20261130t"></script>
 <script src="brand/wf-shapes.js?v=20261112a"></script><script src="brand/wf-trail.js?v=20261130a"></script>
 
 <main class="page" id="main" tabindex="-1">
@@ -565,6 +567,26 @@
         <button type="button" role="tab" class="bk-tab" id="bk-tab-clients" data-tab="clients" aria-controls="bk-p-clients" aria-selected="false" tabindex="-1">Your clients</button>
       </div>
 
+      <!-- (Nov 30 2026) the two-tab layout, per client (the server sends booking.two_tabs): the views inside Bookings. Hidden for everyone else. -->
+      <div class="bk-views" id="bk-views" hidden>
+        <div class="bk-viewlist" role="group" aria-label="Which bookings">
+          <button type="button" class="bk-view" data-view="upcoming" aria-pressed="true">Coming up</button>
+          <button type="button" class="bk-view" data-view="past" aria-pressed="false">Past</button>
+          <button type="button" class="bk-view" data-view="canceled" aria-pressed="false">Canceled</button>
+          <button type="button" class="bk-view" data-view="insights" aria-pressed="false">Insights</button>
+        </div>
+        <div class="bk-shape" role="group" aria-label="Show as">
+          <button type="button" class="bk-view" data-shape="list" aria-pressed="true">List</button>
+          <button type="button" class="bk-view" data-shape="schedule" aria-pressed="false">Calendar</button>
+        </div>
+        <div class="bk-find" id="bk-find">
+          <label class="sr-only" for="in-bk-find">Filter bookings by name, email or service</label>
+          <input type="search" id="in-bk-find" class="keeps" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Filter: name, email or service">
+        </div>
+        <button type="button" class="btn small" id="b-bk-book"><span>Book for a client</span></button>
+        <p class="orders-fine bk-find-say" id="bk-find-say" role="status"></p>
+      </div>
+
       <div class="bk-panel" role="tabpanel" id="bk-p-upcoming" aria-labelledby="bk-tab-upcoming">
         <h3 class="small-h">Coming up</h3>
         <div class="bk-sample" id="bk-sample" hidden>
@@ -579,6 +601,25 @@
           <summary>Past and canceled <span class="opt-tag">(the last 60 days)</span></summary>
           <ul class="orders bks" id="bk-past"></ul>
         </details>
+      </div>
+
+      <div class="bk-panel" role="tabpanel" id="bk-p-past" aria-labelledby="bk-tab-upcoming" hidden>
+        <p class="orders-fine">Visits from the last 60 days.</p>
+        <ul class="orders bks" id="bk-done"></ul>
+        <p class="empty" id="bk-done-empty" hidden><svg aria-hidden="true"><use href="#i-leaf"/></svg>
+          <span class="empty-body">No past visits in the last 60 days.</span></p>
+      </div>
+
+      <div class="bk-panel" role="tabpanel" id="bk-p-canceled" aria-labelledby="bk-tab-upcoming" hidden>
+        <p class="orders-fine">Canceled bookings from the last 60 days.</p>
+        <ul class="orders bks" id="bk-gone"></ul>
+        <p class="empty" id="bk-gone-empty" hidden><svg aria-hidden="true"><use href="#i-leaf"/></svg>
+          <span class="empty-body">Nothing canceled in the last 60 days.</span></p>
+      </div>
+
+      <!-- booking insights (two tabs only): counted from what the portal already receives, drawn by portal-insights.js -->
+      <div class="bk-panel" role="tabpanel" id="bk-p-insights" aria-labelledby="bk-tab-upcoming" hidden>
+        <div id="bk-ins"></div>
       </div>
 
       <div class="bk-panel" role="tabpanel" id="bk-p-schedule" aria-labelledby="bk-tab-schedule" hidden>
@@ -599,19 +640,34 @@
       </div>
 
       <div class="bk-panel" role="tabpanel" id="bk-p-hours" aria-labelledby="bk-tab-hours" hidden>
+        <!-- two tabs: Availability opens on this list; a row leads into its editor -->
+        <div id="bk-av-list" hidden>
+          <p class="orders-fine">When people can book you. Tap one to change it.</p>
+          <ul class="bk-avs" id="bk-avs"></ul>
+          <p class="orders-fine bk-av-foot">Taking time off, or opening different hours on a date? <button type="button" class="later" id="b-bk-av-change" aria-haspopup="dialog">Change my schedule</button></p>
+        </div>
+        <div id="bk-av-editor">
+        <button type="button" class="later bk-av-back" id="b-bk-av-back" hidden>‹ Back to Availability</button>
+        <div id="bk-av-changes">
         <h3 class="small-h" id="h-bk-changes" tabindex="-1">Changes to your schedule</h3>
         <p class="orders-fine">Block time off, or open different hours on a date. A change happens one time unless you tick Repeat.</p>
         <p class="dc-new"><button type="button" class="btn small" id="b-bk-change" aria-haspopup="dialog"><span>Change my schedule</span></button></p>
         <p class="orders-fine" id="bk-changes-empty" hidden>No changes coming up. Your weekly hours apply.</p>
         <ul class="dcs" id="bk-changes"></ul>
+        </div>
 
+        <div id="bk-av-week">
         <h3 class="small-h">Your weekly hours</h3>
         <p class="orders-fine">When people can book, each week. Bookings fit inside these hours.</p>
+        <p class="orders-fine bk-av-zone" id="bk-av-zone" hidden></p>
         <form id="f-bk-hours" novalidate>
           <div class="bk-week" id="bk-week"></div>
           <p class="err" id="bk-hours-err" hidden></p>
           <div class="dc-btns"><button class="btn small" type="submit" id="b-bk-hours"><span>Save your hours</span></button></div>
+          <p class="orders-fine bk-week-say" id="bk-week-say" role="status"></p>
         </form>
+        </div>
+        </div>
       </div>
 
       <div class="bk-panel" role="tabpanel" id="bk-p-services" aria-labelledby="bk-tab-services" hidden>

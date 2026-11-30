@@ -405,6 +405,17 @@
     });
   }
 
-  window.WFSchedule = { show() { if (!B()) return; build(); load(false); }, view() { return view; }, openDay(d) { build(); go(d, 'day'); } };
+  // (Nov 30 2026) the two-tab layout's own Book for a client button: the same form, opened above the calendar
+  function book() {
+    if (!B()) return;
+    build();
+    openBook();
+    const f = document.getElementById('sch-form');
+    root().prepend(f);
+    const first = f.querySelector('select, button');
+    if (first) first.focus({ preventScroll: true });
+    f.scrollIntoView({ block: 'nearest' });
+  }
+  window.WFSchedule = { book: book, show() { if (!B()) return; build(); load(false); }, view() { return view; }, openDay(d) { build(); go(d, 'day'); } };
   document.addEventListener('wf-bk-updated', () => { if (built && root() && !root().closest('[hidden]') && !busy) load(true); });
 })();
