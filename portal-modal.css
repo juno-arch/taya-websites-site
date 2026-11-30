@@ -1,0 +1,32 @@
+/* ---- the one pop-up (portal-modal.js): a centered dialog, a bottom sheet on a phone ---- */
+html.wf-modal-open { overflow: hidden; }
+.wf-modal { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgb(26 20 32 / .5); }
+.wf-modal-box { box-sizing: border-box; width: min(100%, 520px); max-height: min(86vh, 760px); display: flex; flex-direction: column; background: var(--wf-b-sheet); color: var(--wf-b-ink); border: 1px solid var(--wf-b-edge); border-radius: 16px; box-shadow: 0 12px 36px rgb(0 0 0 / .28); }
+.wf-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 8px 18px; }
+.wf-modal-h { margin: 0; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; color: var(--wf-b-ink); }
+.wf-modal-h:focus { outline: none; }
+.wf-modal-x { flex: none; min-height: 44px; }
+.wf-modal-body { padding: 4px 18px 18px; overflow-y: auto; overscroll-behavior: contain; }
+.wf-modal-body p { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .wf-modal { align-items: flex-end; padding: 0; }
+  .wf-modal-box { width: 100%; max-height: 90vh; border-radius: 18px 18px 0 0; border-bottom: 0; }
+  .wf-modal-body { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+}
+/* ---- Change my schedule (Nov 30 2026) ---- */
+.bk-ch input[type="radio"], .bk-ch input[type="checkbox"] { accent-color: var(--wf-b-link); }
+.bk-ch > div > .field-label:first-child { margin-bottom: 2px; }
+.bk-ch .dc-dates { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.bk-ch .dc-dates > div { flex: 1 1 160px; min-width: 0; }
+.bk-ch input[type="date"], .bk-ch input[type="time"], .bk-ch input[type="text"] { width: 100%; max-width: 100%; box-sizing: border-box; }
+.bk-ch .field-label { display: block; margin-top: 12px; }
+.bk-ch .dc-radio, .bk-ch .dc-check { display: flex; margin-top: 2px; }
+.bk-ch .bk-week { margin-top: 12px; }
+.bk-ch .bk-day { grid-template-columns: 1fr; }
+.bk-ch-rep { margin: 4px 0 0; padding: 0 0 0 14px; border-left: 3px solid var(--wf-b-edge); }
+.bk-ch-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.bk-ch-days .field-label { grid-column: 1 / -1; }
+.bk-ch-sum { margin: 18px 0 4px; padding: 12px 0 0; border-top: 1px solid var(--wf-b-rule); font-size: 17px; font-weight: 600; line-height: 1.45; }
+.bk-ch-also { margin: 6px 0 0; font-size: 15px; line-height: 1.45; }
+.bk-ch [hidden] { display: none !important; }
+.bk-ch-line { margin: 2px 0 0; }

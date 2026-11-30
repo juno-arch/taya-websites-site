@@ -3826,8 +3826,8 @@
      Only for a client whose booking runs on Web Faery's server (the server answers booking: null for everyone else,
      and the section stays hidden). Seven tabs, each with its own address (#bookings-upcoming, -calendar, -hours,
      -services, -calendars, -settings, -clients): coming up (move or cancel, which emails the person), a month view (tap
-     a day to take it off or give it different hours), hours (weekly, repeating blocks, different hours on a date, time
-     off), services and the booking form's questions, their own calendars (busy times only) and the private calendar
+     a day to see it), hours (Nov 30 2026: ONE "Change my schedule" pop-up and ONE list of changes: time off or different
+     hours, once or repeating; then the weekly hours), services and the booking form's questions, their own calendars (busy times only) and the private calendar
      link, settings, and their clients (read only, Oct 15 2026). Every call goes through bookCall (or bookFile for the
      CSV), the one place this part signs in.
      New client intake (Oct 15 2026, NOT DEPLOYED, hub DEPLOY.md section 74): only when the server sends
@@ -3915,10 +3915,12 @@
         services: arr(a.services).map((x) => str(x, 20)).filter(Boolean) } : null)).filter(Boolean) } : null,
       upcoming: arr(d.upcoming).slice(0, 500).map(cleanBkRow).filter(Boolean),
       past: arr(d.past).slice(0, 300).map(cleanBkRow).filter(Boolean),
-      time_off: arr(d.time_off).slice(0, 300).map((t) => (t && str(t.id) ? { id: str(t.id, 20), label: str(t.label, 80), note: str(t.note, 200) } : null)).filter(Boolean),
-      overrides: arr(d.overrides).slice(0, 400).map((v) => (v && str(v.date) ? { date: str(v.date, 10), label: str(v.label, 40), hours_label: str(v.hours_label, 120), closed: !!v.closed, windows: cleanWins(v.windows) } : null)).filter(Boolean),
-      repeats: arr(d.repeats).slice(0, 30).map((r) => (r && str(r.id) ? { id: str(r.id, 20), label: str(r.label, 200), note: str(r.note, 200), days: arr(r.days).map((x) => str(x, 3)),
-        start: str(r.start, 5), end: str(r.end, 5), every_weeks: +r.every_weeks || 1, starts_on: str(r.starts_on, 10), ends_on: str(r.ends_on, 10) } : null)).filter(Boolean),
+      time_off: arr(d.time_off).slice(0, 300).map((t) => (t && str(t.id) ? { id: str(t.id, 20), label: str(t.label, 80), note: str(t.note, 200),
+        from: str(t.from, 10), to: str(t.to, 10), all_day: t.all_day === true, start: str(t.start, 5), end: str(t.end, 5) } : null)).filter(Boolean),
+      overrides: arr(d.overrides).slice(0, 400).map((v) => (v && str(v.date) ? { id: str(v.id, 20), date: str(v.date, 10), label: str(v.label, 40), closed: !!v.closed, windows: cleanWins(v.windows), note: str(v.note, 200) } : null)).filter(Boolean),
+      repeats: arr(d.repeats).slice(0, 500).map((r) => (r && str(r.id) ? { id: str(r.id, 20), label: str(r.label, 200), note: str(r.note, 200), days: arr(r.days).map((x) => str(x, 3)),
+        start: str(r.start, 5), end: str(r.end, 5), every_weeks: +r.every_weeks || 1, starts_on: str(r.starts_on, 10), ends_on: str(r.ends_on, 10),
+        next: typeof r.next === 'string' ? str(r.next, 10) : null, month: r.month === true, span: Math.max(1, Math.min(27, +r.span || 1)), open: r.kind === 'open', windows: cleanWins(r.windows) } : null)).filter(Boolean),
       calendars: arr(d.calendars).slice(0, 5).map((c) => (c && str(c.id) ? { id: str(c.id, 20), label: str(c.label, 60), hint: str(c.hint, 120), active: !!c.active,
         checked_at: str(c.checked_at, 30), ok_at: str(c.ok_at, 30), error: str(c.error, 40), busy_count: +c.busy_count || 0 } : null)).filter(Boolean)
     };
@@ -3950,13 +3952,11 @@
     }
     $('#bk-past-wrap').hidden = !bk.past.length;
     $('#bk-past').replaceChildren(...bk.past.map((b) => bkRow(b, true)));
-    $('#bk-off-list').replaceChildren(...bk.time_off.map(offRow));
+    renderChanges();
     if (!$('#f-bk-hours').contains(document.activeElement)) buildWeek($('#bk-week'), bk.owner.hours, '');
     if (!sec.querySelector('#bk-svcs .bk-form')) $('#bk-svcs').replaceChildren(...bk.services.map(svcRow));
     $('#bk-addons-wrap').hidden = !bk.addons;
     if (bk.addons && !sec.querySelector('#bk-addons-wrap .bk-form')) $('#bk-addons').replaceChildren(...bk.addons.list.map(addonRow));
-    if (!sec.querySelector('#bk-reps .bk-form, #bk-p-hours > .bk-form')) $('#bk-reps').replaceChildren(...bk.repeats.map(repRow));
-    $('#bk-ovr').replaceChildren(...bk.overrides.map(ovrRow));
     if (!sec.querySelector('#bk-qs .bk-form, #bk-p-services > .bk-form')) $('#bk-qs').replaceChildren(...bk.owner.questions.map(qRow));
     $('#bk-intake-wrap').hidden = !bk.owner.settings.intake; // new client intake: only when the server says it's on
     $('#bk-cals').replaceChildren(...bk.calendars.map(calRow));
@@ -3995,7 +3995,7 @@
   });
   // (Nov 18 2026) the month grid and a day's hours / days off now sit inside the Schedule tab: it asks for them through here
   window.WFBk = { month: (m) => loadMonth(m), monthOn: () => bkMonth, dayInfo: async (date) => { bkDay = date; await loadMonth(date.slice(0, 7)); if (bkDay === date && bkMonth === date.slice(0, 7)) renderDayInfo(false); else $('#bk-dayinfo').hidden = true; },
-    dayInfoOff: () => { bkDay = ''; $('#bk-dayinfo').hidden = true; }, call: bookCall, select: (k) => selectTab(k, true, false), data: () => bk, toast: (t) => toast(t), reload: () => loadBookings(), signedOut: () => quietSignOut(false) };
+    dayInfoOff: () => { bkDay = ''; $('#bk-dayinfo').hidden = true; }, call: bookCall, select: (k) => selectTab(k, true, false), data: () => bk, toast: (t) => toast(t), reload: () => loadBookings(), change: (opener, date) => openChange(opener, { date: date }), signedOut: () => quietSignOut(false) };
   function onTabKey(ev) {
     const i = BK_TABS.indexOf(bkTab);
     let n = -1;
@@ -4337,9 +4337,9 @@
     const line = (label, text) => { const p = make('p', 'bk-day-line'); p.append(make('span', 'o-label', label), make('span', null, text)); return p; };
     if (d.state === 'closed') kids.push(line('Hours', d.override ? 'Off all day (just this date)' : 'Off all day'));
     else if (d.state === 'usual_closed') kids.push(line('Hours', 'Closed on ' + DAYS[new Date(d.date + 'T12:00:00Z').getUTCDay()] + 's'));
-    else kids.push(line('Hours', d.hours_label + (d.override ? ' (just this date; usually ' + d.usual_label + ')' : '')));
+    else kids.push(line('Hours', d.hours_label + (d.override ? ' (' + (d.repeating_hours ? 'a repeating change' : 'just this date') + '; usually ' + d.usual_label + ')' : '')));
     if (d.time_off.length) kids.push(line('Time off', d.time_off.join(', ')));
-    if (d.blocks.length) kids.push(line('Repeating block', d.blocks.join(', ')));
+    if (d.blocks.length) kids.push(line('Blocked, repeating', d.blocks.join(', ')));
     if (d.busy.length) kids.push(line('Busy in your calendar', d.busy.join(', ')));
     if (payDays()[d.date]) kids.push(line('Payment', payDays()[d.date] + ' (the little mushroom).'));
     if (d.full) kids.push(line('Full', 'This day has as many bookings as your limit allows.'));
@@ -4350,210 +4350,338 @@
     }
     if (d.state !== 'past') {
       const act = make('div', 'dc-btns bk-day-act');
-      const btn = (text, cls, fn) => { const b = make('button', cls, text); b.type = 'button'; b.addEventListener('click', () => fn(b)); act.append(b); return b; };
-      if (d.state === 'closed') btn(d.override || d.usual_label !== 'Closed' ? 'Open this day again' : 'Open this day', 'btn small', (b) => daySet(d.date, 'usual', null, b, 'Open again. People can book that day.'));
-      if (d.state === 'open') btn('Take this day off', 'btn small', (b) => daySet(d.date, 'closed', null, b, 'That day is off. It’s closed for booking.'));
-      if (d.state !== 'past') btn(d.state === 'usual_closed' ? 'Open this day' : 'Different hours this day', 'later', () => openDayHours(d, box));
-      if (d.override && d.state !== 'closed') btn('Back to your usual hours', 'later', (b) => daySet(d.date, 'usual', null, b, 'Back to your usual hours.'));
+      const go = make('button', 'btn small'); go.type = 'button'; go.setAttribute('aria-haspopup', 'dialog'); go.append(make('span', null, 'Change my schedule'));
+      go.setAttribute('aria-label', 'Change my schedule, starting with ' + d.label);
+      go.addEventListener('click', () => openChange(go, { date: d.date, what: d.state === 'usual_closed' ? 'open' : 'off' }));
+      act.append(go);
+      if (d.override || d.time_off.length || d.blocks.length) {
+        const see = make('button', 'later', 'See or remove your changes'); see.type = 'button';
+        see.addEventListener('click', () => { selectTab('hours', false, false); focusEl($('#h-bk-changes')); });
+        act.append(see);
+      }
       kids.push(act);
-      if (d.bookings.length && d.state === 'open') kids.push(make('p', 'orders-fine', 'Taking a day off keeps the bookings already there. Move or cancel them under Coming up.'));
+      if (d.bookings.length) kids.push(make('p', 'orders-fine', 'Blocking time keeps the bookings already there. Move or cancel them under Coming up.'));
     }
     box.replaceChildren(...kids);
     if (focus) focusEl(h, true);
   }
-  function openDayHours(d, box) {
-    closeBkForms(box);
-    const f = make('form', 'dc-form bk-form');
-    f.noValidate = true;
-    const wrap = make('div', 'bk-week');
-    buildWeek(wrap, { mon: d.windows.length ? d.windows : [['10:00', '16:00']] }, 'day', [['mon', d.label]]);
-    const err = make('p', 'err'); err.hidden = true;
-    const btns = make('div', 'dc-btns');
-    const go = make('button', 'btn small'); go.type = 'submit'; go.append(make('span', null, 'Save hours for this day'));
-    const no = make('button', 'later', 'Cancel'); no.type = 'button';
-    no.addEventListener('click', () => { f.remove(); });
-    btns.append(go, no);
-    f.append(make('p', 'o-hint', 'Hours for ' + d.label + ' only. Your other days stay as they are.'), wrap, err, btns);
-    f.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const wins = collectWeek(wrap).mon || [];
-      if (!wins.length) { err.textContent = 'Add the hours you’re open, or use Take this day off.'; err.hidden = false; return; }
-      err.hidden = true;
-      await daySet(d.date, 'hours', wins, go, 'Saved. Those are the hours for that day.', err);
-    });
-    box.append(f);
-    focusEl(f.querySelector('input'));
+  // ---- the one schedule change (Nov 30 2026): ONE pop-up and ONE list for time off and different hours, once or repeating.
+  // What the server keeps (time off, one-date changes, repeating rows) is turned into one shape here:
+  // { type, id, what: 'off' | 'open', from, to, all_day, start, end, windows, repeat: '' | 'week' | '2weeks' | '3weeks' | '4weeks' | 'month',
+  //   days, ends_on, next, note }. Dates are plain YYYY-MM-DD days in the owner's zone: no time zone math here.
+  const CH_WEEKS = { week: 1, '2weeks': 2, '3weeks': 3, '4weeks': 4 };
+  const CH_SPAN = { week: 6, '2weeks': 13, '3weeks': 20, '4weeks': 27, month: 27 };
+  const CH_NTH = ['first', 'second', 'third', 'fourth'];
+  const chOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(Date.parse(d + 'T12:00:00Z')) && new Date(d + 'T12:00:00Z').toISOString().slice(0, 10) === d;
+  const chMs = (d) => Date.parse(d + 'T12:00:00Z');
+  const chPlus = (d, n) => new Date(chMs(d) + n * 86400000).toISOString().slice(0, 10);
+  const chBetween = (a, b) => Math.round((chMs(b) - chMs(a)) / 86400000);
+  const chDow = (d) => (new Date(chMs(d)).getUTCDay() + 6) % 7; // Monday = 0
+  const chDayName = (d) => BK_DAYS[chDow(d)][1];
+  const chNth = (d) => { const n = Math.ceil(+d.slice(8, 10) / 7); return n > 4 ? 'last' : CH_NTH[n - 1]; };
+  function chDate(d, weekday) {
+    if (!chOk(d)) return '';
+    const y = bk && d.slice(0, 4) !== bk.owner.today.slice(0, 4) ? ', ' + d.slice(0, 4) : '';
+    return (weekday === false ? '' : chDayName(d) + ', ') + BK_MONTHS[+d.slice(5, 7) - 1] + ' ' + (+d.slice(8, 10)) + y;
   }
-  async function daySet(date, mode, windows, btn, done, errEl) {
-    setBusy(btn, true, 'Saving…');
-    try {
-      const body = { date, mode };
-      if (windows) body.windows = windows;
-      const r = await bookCall('/day-set', body);
-      toast(overlapNote(r && r.overlaps, done), arr(r && r.overlaps).length ? 9000 : 0);
-      bkDay = date;
-      await loadBookings();
-    } catch (e) {
-      setBusy(btn, false);
-      if (e.code === 'signed_out') { quietSignOut(false); return; }
-      const msg = e.code === 'input' && e.field === 'windows' ? 'Check the hours: each start comes before its end, in quarter hours, without overlapping.' : bkWords(e);
-      if (errEl) { errEl.textContent = msg; errEl.hidden = false; } else toast(msg);
+  const chClock = (t) => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); if (!m) return ''; const h = +m[1]; if (h >= 24) return 'midnight'; return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' AM' : ' PM'); };
+  const chList = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0] || '');
+  const chSpan = (c) => (chOk(c.from) && chOk(c.to) ? chBetween(c.from, c.to) + 1 : 1);
+  const chHours = (c) => (c.what === 'open' ? c.windows.map((w) => chClock(w[0]) + ' to ' + chClock(w[1])).join(' and ') : c.all_day ? 'all day' : 'from ' + chClock(c.start) + ' to ' + chClock(c.end));
+  // the weekly blocks that name their days (one day, or a few weekdays)
+  const chClassic = (c) => c.what === 'off' && c.repeat !== 'month' && chSpan(c) === 1;
+  // does a repeating change cover this date? (the same rule as the server's repeatDates)
+  function chCovers(c, d) {
+    if (!c.repeat || !chOk(c.from) || d < c.from || (c.ends_on && d > c.ends_on)) return false;
+    const every = CH_WEEKS[c.repeat] || 1;
+    if (chClassic(c)) {
+      const monday = (x) => chPlus(x, -chDow(x));
+      return c.days.includes(BK_DAYS[chDow(d)][0]) && Math.round(chBetween(monday(c.from), monday(d)) / 7) % every === 0;
     }
+    const span = chSpan(c);
+    if (c.repeat !== 'month') return chBetween(c.from, d) % (7 * every) < span;
+    const nth = Math.ceil(+c.from.slice(8, 10) / 7), dow = chDow(c.from);
+    const inMonth = (y, m) => { // the nth (a fifth means the last) of that weekday
+      if (nth > 4) { const end = new Date(Date.UTC(y, m + 1, 0, 12)).toISOString().slice(0, 10); return chPlus(end, -((chDow(end) - dow + 7) % 7)); }
+      const first = new Date(Date.UTC(y, m, 1, 12)).toISOString().slice(0, 10); return chPlus(first, ((dow - chDow(first) + 7) % 7) + 7 * (nth - 1));
+    };
+    const y = +d.slice(0, 4), m = +d.slice(5, 7) - 1;
+    return [inMonth(y, m), inMonth(y, m - 1)].some((s) => s >= c.from && d >= s && chBetween(s, d) < span);
   }
-
-  // ---- different hours on a date (the list in Hours)
-  function ovrRow(v) {
-    const li = make('li', 'dc');
+  // the first date still to come that a repeating change covers
+  const chFirst = (c) => { let d = bk && bk.owner.today > c.from ? bk.owner.today : c.from; for (let i = 0; i < 70 && chOk(d); i++, d = chPlus(d, 1)) if (chCovers(c, d)) return d; return ''; };
+  // "every Monday", "every other week on Tuesday and Thursday", "on the second Monday of every month"
+  function chOften(c) {
+    const every = CH_WEEKS[c.repeat] || 1, span = chSpan(c);
+    if (span > 1) { // several days in a row: how often the stretch comes round (its length is said beside it)
+      return c.repeat === 'month' ? 'every month from the ' + chNth(c.from) + ' ' + chDayName(c.from) : every === 1 ? 'every week' : every === 2 ? 'every other week' : 'every ' + every + ' weeks';
+    }
+    if (c.repeat === 'month') return 'on the ' + chNth(c.from) + ' ' + chDayName(c.from) + ' of every month';
+    const names = chClassic(c) ? BK_DAYS.filter(([k]) => c.days.includes(k)).map((x) => x[1]) : [chDayName(c.from)];
+    if (every === 1) return 'every ' + chList(names);
+    if (every === 2) return names.length > 1 ? 'every other week on ' + chList(names) : 'every other ' + names[0];
+    return 'every ' + every + ' weeks on ' + chList(names);
+  }
+  const chUntil = (c) => (c.ends_on ? 'until ' + chDate(c.ends_on, false) : 'until you remove it');
+  // the one sentence under the form: exactly what saving will do
+  function chSentence(c) {
+    const open = c.what === 'open';
+    if (!c.repeat) {
+      const when = chSpan(c) > 1 ? 'all day from ' + chDate(c.from) + ' through ' + chDate(c.to) : chHours(c) + ' on ' + chDate(c.from);
+      return 'Booking will be ' + (open ? 'open ' : 'closed ') + when + (open ? ' instead of your usual hours' : '') + ', one time only (it will not repeat).';
+    }
+    return 'Booking will be ' + (open ? 'open ' : 'closed ') + chHours(c) + (chSpan(c) > 1 ? ' for ' + chSpan(c) + ' days in a row' : '') + (open ? ' instead of your usual hours' : '') +
+      ', repeating ' + chOften(c) + ', starting ' + chDate(chFirst(c) || c.from) + ', ' + chUntil(c) + '.';
+  }
+  // everything coming up, in one list, soonest first
+  function changesOf() {
+    const today = bk.owner.today, out = [];
+    bk.time_off.forEach((t) => out.push({ type: 'off', id: t.id, what: 'off', from: t.from, to: t.to || t.from, all_day: t.all_day, start: t.start, end: t.end, windows: [], repeat: '', days: [], ends_on: '', note: t.note, label: t.label, sort: t.from > today ? t.from : today }));
+    bk.overrides.forEach((v) => out.push({ type: 'day', id: v.id, what: v.closed ? 'off' : 'open', from: v.date, to: v.date, all_day: v.closed, start: '', end: '', windows: v.windows, repeat: '', days: [], ends_on: '', note: v.note, label: v.label, sort: v.date }));
+    bk.repeats.forEach((r) => {
+      if (r.next === '') return; // it has ended: nothing more is coming
+      const c = { type: 'repeat', id: r.id, what: r.open ? 'open' : 'off', from: r.starts_on, to: chOk(r.starts_on) ? chPlus(r.starts_on, r.span - 1) : r.starts_on, all_day: r.start === '00:00' && r.end === '24:00', start: r.start, end: r.end, windows: r.windows,
+        repeat: r.month ? 'month' : r.every_weeks === 1 ? 'week' : r.every_weeks + 'weeks', days: r.days, ends_on: r.ends_on, note: r.note, label: r.label };
+      c.next = r.next || '';
+      c.sort = c.next || (r.starts_on > today ? r.starts_on : today);
+      out.push(c);
+    });
+    return out.sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0));
+  }
+  const chUp = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function chWords(c) {
+    if (!chOk(c.from)) return { head: c.label || 'A change', what: '', rep: c.repeat ? 'Repeats.' : 'One time only.' };
+    const what = (c.what === 'open' ? 'Open ' : 'Closed ') + chHours(c);
+    if (!c.repeat) return { head: chSpan(c) > 1 ? chDate(c.from) + ' through ' + chDate(c.to) : chDate(c.from), what: what, rep: 'One time only. Does not repeat.' };
+    return { head: chUp(chOften(c)) + (chSpan(c) > 1 ? ', ' + chSpan(c) + ' days in a row' : ''), what: what, rep: 'Repeats ' + chUntil(c) + '.' + (c.next ? ' Next: ' + chDate(c.next) + '.' : '') };
+  }
+  function changeRow(c) {
+    const li = make('li', 'dc'), w = chWords(c);
+    li.dataset.change = c.id;
     const head = make('div', 'dc-head');
-    head.append(make('span', 'bk-off-label', v.label), make('span', 'dc-off', v.closed ? 'Closed' : ''));
+    head.append(make('span', 'bk-off-label', w.head));
     li.append(head);
-    if (!v.closed) li.append(make('p', 'dc-meta', v.hours_label));
-    const act = make('div', 'o-act');
-    const rm = make('button', 'open-btn', 'Back to usual'); rm.type = 'button';
-    rm.setAttribute('aria-label', 'Back to your usual hours on ' + v.label);
-    rm.addEventListener('click', () => daySet(v.date, 'usual', null, rm, 'Back to your usual hours on ' + v.label + '.'));
-    act.append(rm);
-    li.append(act);
-    return li;
-  }
-  async function onBkOvr(ev) {
-    ev.preventDefault();
-    const err = $('#bk-ovr-err');
-    err.hidden = true;
-    const date = $('#in-bk-ovr-date').value;
-    if (!date) { err.textContent = 'Pick the date.'; err.hidden = false; focusEl($('#in-bk-ovr-date')); return; }
-    const closed = $('#in-bk-ovr-closed').checked;
-    const a = $('#in-bk-ovr-start').value, b = $('#in-bk-ovr-end').value;
-    if (!closed && (!a || !b)) { err.textContent = 'Add the hours you’re open that day, or tick Closed all day.'; err.hidden = false; focusEl($('#in-bk-ovr-start')); return; }
-    await daySet(date, closed ? 'closed' : 'hours', closed ? null : [[a, b]], $('#b-bk-ovr'), closed ? 'Saved. That day is closed for booking.' : 'Saved. Those are the hours for that day.', err);
-    if (err.hidden) { $('#in-bk-ovr-date').value = ''; $('#in-bk-ovr-start').value = ''; $('#in-bk-ovr-end').value = ''; $('#in-bk-ovr-closed').checked = false; $('#bk-ovr-hours').hidden = false; }
-  }
-
-  // ---- repeating blocks
-  function repRow(r) {
-    const li = make('li', 'dc');
-    const head = make('div', 'dc-head');
-    head.append(make('span', 'bk-off-label', r.label));
-    li.append(head);
-    if (r.note) li.append(make('p', 'dc-meta', r.note));
+    [w.what, w.rep, c.note].filter(Boolean).forEach((t) => li.append(make('p', 'dc-meta bk-ch-line', t)));
     const act = make('div', 'o-act o-act2');
-    const ed = make('button', 'open-btn', 'Change'); ed.type = 'button';
-    ed.setAttribute('aria-label', 'Change the block: ' + r.label);
-    ed.addEventListener('click', () => openRep(r, li));
-    const rm = make('button', 'open-btn', 'Remove'); rm.type = 'button';
-    rm.setAttribute('aria-label', 'Remove the block: ' + r.label);
-    rm.addEventListener('click', async () => {
-      setBusy(rm, true, 'Removing…');
-      try { await bookCall('/repeat-remove', { id: r.id }); toast('Removed. Those times are open again.'); await loadBookings(); focusEl($('#b-bk-rep-new'), true); } catch (e) {
-        setBusy(rm, false);
-        if (e.code === 'signed_out') { quietSignOut(false); return; }
-        toast(bkWords(e));
-      }
-    });
-    act.append(ed, rm);
-    li.append(act);
-    return li;
-  }
-  function openRep(r, li) {
-    closeBkForms($('#bk-p-hours'));
-    const key = r ? r.id : 'new';
-    const f = make('form', 'dc-form bk-form');
-    f.noValidate = true;
-    const fs = make('fieldset', 'bk-daypick');
-    fs.append(make('legend', 'field-label', 'Which days'));
-    BK_DAYS.forEach(([k, name]) => {
-      const l = make('label', 'dc-check');
-      const c = make('input'); c.type = 'checkbox'; c.value = k; c.checked = r ? r.days.includes(k) : k === 'tue';
-      l.append(c, make('span', null, name));
-      fs.append(l);
-    });
-    const field = (label, el, opt) => { const l = make('label', 'field-label', label + ' '); l.htmlFor = el.id; if (opt) l.append(make('span', 'opt-tag', opt)); return [l, el]; };
-    const inp = (id, type, val) => { const i = make('input'); i.id = id + '-' + key; i.type = type; i.value = val; i.className = 'keeps'; if (type === 'time') i.step = 900; return i; };
-    const from = inp('in-bk-rep-a', 'time', r ? r.start : '10:00'), until = inp('in-bk-rep-b', 'time', r ? (r.end === '24:00' ? '23:45' : r.end) : '14:00');
-    const often = make('select'); often.id = 'in-bk-rep-every-' + key;
-    [[1, 'Every week'], [2, 'Every other week'], [3, 'Every 3 weeks'], [4, 'Every 4 weeks']].forEach(([v, t]) => { const o = make('option', null, t); o.value = String(v); often.append(o); });
-    often.value = String(r ? r.every_weeks : 1);
-    const starts = inp('in-bk-rep-from', 'date', r ? r.starts_on : bk.owner.today), ends = inp('in-bk-rep-to', 'date', r ? r.ends_on : '');
-    const note = inp('in-bk-rep-note', 'text', r ? r.note : ''); note.maxLength = 200; note.autocomplete = 'off'; note.placeholder = 'Like: Standing commitment';
-    const times = make('div', 'dc-dates'); const ta = make('div'); ta.append(...field('From', from)); const tb = make('div'); tb.append(...field('Until', until)); times.append(ta, tb);
-    const dates = make('div', 'dc-dates'); const da = make('div'); da.append(...field('Starting', starts)); const db = make('div'); db.append(...field('Ending', ends, '(optional)')); dates.append(da, db);
-    const err = make('p', 'err'); err.hidden = true;
-    const btns = make('div', 'dc-btns');
-    const go = make('button', 'btn small'); go.type = 'submit'; go.append(make('span', null, 'Save the block'));
-    const no = make('button', 'later', 'Cancel'); no.type = 'button';
-    no.addEventListener('click', () => { f.remove(); focusEl(r ? li.querySelector('.open-btn') : $('#b-bk-rep-new')); });
-    btns.append(go, no);
-    f.append(make('h4', 'small-h', r ? 'Change the block' : 'A new repeating block'), fs, times, ...field('How often', often), dates, ...field('A note for you', note, '(optional, only you see it)'), err, btns);
-    f.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      err.hidden = true;
-      const days = $$('input[type="checkbox"]', fs).filter((c) => c.checked).map((c) => c.value);
-      const bad = (msg, el) => { err.textContent = msg; err.hidden = false; focusEl(el); };
-      if (!days.length) return bad('Pick at least one day.', fs.querySelector('input'));
-      if (!from.value || !until.value || until.value <= from.value) return bad('Check the times: the end comes after the start.', from);
-      if (!starts.value) return bad('Pick the first day it starts.', starts);
-      if (ends.value && ends.value < starts.value) return bad('The ending date comes after the start.', ends);
-      setBusy(go, true, 'Saving…');
-      try {
-        const res = await bookCall('/repeat-save', { id: r ? r.id : '', days, start: from.value, end: until.value, every_weeks: +often.value, starts_on: starts.value, ends_on: ends.value || '', note: cleanLine(note.value, 200) });
-        f.remove();
-        toast(overlapNote(res && res.overlaps, 'Saved. Those times close for booking.'), arr(res && res.overlaps).length ? 9000 : 0);
-        await loadBookings();
-        focusEl($('#b-bk-rep-new'), true);
-      } catch (e) {
-        setBusy(go, false, 'Save the block');
-        if (e.code === 'signed_out') { quietSignOut(false); return; }
-        err.textContent = e.code === 'input' && e.why !== 'too_many' ? 'Check the days, times and dates: times in quarter hours, the end after the start.' : bkWords(e);
-        err.hidden = false;
-      }
-    });
-    if (r) li.append(f); else $('#bk-reps').after(f);
-    focusEl(fs.querySelector('input'));
-  }
-
-  // ---- time off
-  function offRow(t) {
-    const li = make('li', 'dc');
-    const head = make('div', 'dc-head');
-    head.append(make('span', 'bk-off-label', t.label));
-    li.append(head);
-    if (t.note) li.append(make('p', 'dc-meta', t.note));
-    const act = make('div', 'o-act');
-    const rm = make('button', 'open-btn', 'Remove');
-    rm.type = 'button';
-    rm.setAttribute('aria-label', 'Remove time off: ' + t.label);
-    rm.addEventListener('click', async () => {
-      setBusy(rm, true, 'Removing…');
-      try { await bookCall('/time-off-remove', { id: t.id }); toast('Removed. Those times are open again.'); await loadBookings(); focusEl($('#in-bk-from'), true); } catch (e) {
-        setBusy(rm, false, 'Remove');
-        if (e.code === 'signed_out') { quietSignOut(false); return; }
-        toast(bkWords(e));
-      }
-    });
+    const say = w.head + ', ' + w.what.toLowerCase();
+    // a stretch of hours across more than one day can't be said in the form: it can only be removed and added again
+    const canChange = chOk(c.from) && (c.type !== 'off' || c.all_day || c.from === c.to);
+    if (canChange) {
+      const ed = make('button', 'open-btn', 'Change'); ed.type = 'button'; ed.setAttribute('aria-haspopup', 'dialog');
+      ed.setAttribute('aria-label', 'Change: ' + say);
+      ed.addEventListener('click', () => openChange(ed, { item: c }));
+      act.append(ed);
+    }
+    const rm = make('button', 'open-btn', 'Remove'); rm.type = 'button'; rm.setAttribute('aria-haspopup', 'dialog');
+    rm.setAttribute('aria-label', 'Remove: ' + say);
+    rm.addEventListener('click', () => openRemove(rm, c));
     act.append(rm);
     li.append(act);
     return li;
   }
-  async function onBkOff(ev) {
-    ev.preventDefault();
-    const err = $('#bk-off-err');
-    err.hidden = true;
-    const all = $('#in-bk-allday').checked;
-    const body = { from: $('#in-bk-from').value, to: $('#in-bk-to').value || $('#in-bk-from').value, note: cleanLine($('#in-bk-offnote').value, 200) };
-    if (!all) { body.to = body.from; body.start = $('#in-bk-start').value; body.end = $('#in-bk-end').value; }
-    if (!body.from) { err.textContent = 'Pick the first day.'; err.hidden = false; focusEl($('#in-bk-from')); return; }
-    const btn = $('#b-bk-off');
-    setBusy(btn, true, 'Adding…');
-    try {
-      const r = await bookCall('/time-off-add', body);
-      $('#in-bk-from').value = ''; $('#in-bk-to').value = ''; $('#in-bk-offnote').value = ''; $('#in-bk-start').value = ''; $('#in-bk-end').value = '';
-      toast(overlapNote(r && r.overlaps, 'Added. Those times are closed for booking.'), arr(r && r.overlaps).length ? 9000 : 0);
-      await loadBookings();
-    } catch (e) {
-      if (e.code === 'signed_out') { quietSignOut(false); return; }
-      err.textContent = e.code === 'input' ? 'Check the days and times: the end comes after the start, in quarter hours.' : bkWords(e);
-      err.hidden = false;
-    } finally { setBusy(btn, false, 'Add time off'); }
+  function renderChanges() {
+    const all = changesOf();
+    $('#bk-changes').replaceChildren(...all.map(changeRow));
+    $('#bk-changes-empty').hidden = all.length > 0;
+  }
+  // after a pop-up closes on a save: back to the button that opened it, or the main one
+  function chFocus(opener) {
+    const seen = (e) => e && document.contains(e) && e.getClientRects().length;
+    const t = seen(opener) ? opener : $('#b-bk-change');
+    if (seen(t)) focusEl(t, true);
+  }
+  function openRemove(opener, c) {
+    if (!window.WFModal) return;
+    const w = chWords(c);
+    window.WFModal.open({
+      title: c.repeat ? 'Remove this repeating change?' : 'Remove this change?', opener: opener, refocus: () => $('#b-bk-change'),
+      build: (body, m) => {
+        const box = make('div', 'bk-ch');
+        const say = make('p', 'bk-ch-also', w.head + '. ' + w.what + '.');
+        const then = make('p', 'bk-ch-sum', c.repeat ? 'This removes all future ones, not just the next one. Your weekly hours and any other changes apply again.'
+          : 'This removes this one change. Your weekly hours and any other changes apply again.');
+        const err = make('p', 'err'); err.hidden = true; err.setAttribute('role', 'alert');
+        const go = make('button', 'btn small'); go.type = 'button'; const label = c.repeat ? 'Remove all future ones' : 'Remove it'; go.append(make('span', null, label));
+        const no = make('button', 'later', 'Keep it'); no.type = 'button'; no.addEventListener('click', () => m.close());
+        const btns = make('div', 'dc-btns'); btns.append(go, no);
+        go.addEventListener('click', async () => {
+          err.hidden = true;
+          setBusy(go, true, 'Removing…');
+          try {
+            await bookCall('/change-remove', { type: c.type, id: c.id });
+            m.close({ restore: false });
+            toast('Removed.');
+            await loadBookings();
+            chFocus(null);
+          } catch (e) {
+            setBusy(go, false, label);
+            if (e.code === 'signed_out') { m.close({ restore: false }); quietSignOut(false); return; }
+            err.textContent = bkWords(e); err.hidden = false;
+          }
+        });
+        box.append(say, then, err, btns);
+        body.append(box);
+      }
+    });
+  }
+  // opts: { date, what } for a new one, or { item } (a row of the list) to change it
+  function openChange(opener, opts) {
+    if (!bk || !window.WFModal) return;
+    const item = opts.item || null, today = bk.owner.today;
+    const date0 = item ? item.from : chOk(opts.date) && opts.date >= today ? opts.date : today;
+    const what0 = item ? item.what : opts.what === 'open' ? 'open' : 'off';
+    window.WFModal.open({
+      title: !item ? 'Change my schedule' : item.repeat ? 'Change this repeating time' : 'Change this', opener: opener, refocus: () => $('#b-bk-change'),
+      build: (body, m) => {
+        const f = make('form', 'bk-ch'); f.noValidate = true;
+        const inp = (id, type, val) => { const i = make('input'); i.id = id; i.type = type; i.value = val || ''; i.className = 'keeps'; if (type === 'time') i.step = 900; return i; };
+        const field = (el, label, opt) => { const l = make('label', 'field-label'); l.htmlFor = el.id; const t = make('span', null, label); l.append(t); if (opt) l.append(' ', make('span', 'opt-tag', opt)); const w = make('div'); w.append(l, el); w.say = t; return w; };
+        const tick = (type, name, value, text, on) => { const l = make('label', type === 'radio' ? 'dc-radio' : 'dc-check'); const i = make('input'); i.type = type; if (name) i.name = name; i.value = value; i.checked = on; const s = make('span', null, text); l.append(i, s); return { l: l, i: i, s: s }; };
+        // a plain group with its question (not a fieldset: the site's look draws a boxed card around those)
+        const group = (cls, ask) => { const g = make('div', cls); const h = make('p', 'field-label', ask); h.id = cls + '-ask'; g.setAttribute('role', cls === 'bk-ch-days' ? 'group' : 'radiogroup'); g.setAttribute('aria-labelledby', h.id); g.append(h); return g; };
+        // what
+        const kinds = group('bk-ch-what', 'What would you like to do?');
+        const kOff = tick('radio', 'ch-what', 'off', 'Block time off', what0 === 'off'), kOpen = tick('radio', 'ch-what', 'open', 'Open different hours', what0 === 'open');
+        kinds.append(kOff.l, kOpen.l);
+        // dates and times
+        const from = inp('in-ch-from', 'date', date0); if (!item) from.min = today;
+        const to = inp('in-ch-to', 'date', item && item.to > item.from ? item.to : '');
+        const fromW = field(from, 'Date'), toW = field(to, 'Last day', '(for several days)');
+        const dates = make('div', 'dc-dates'); dates.append(fromW, toW);
+        const all = tick('checkbox', '', '', 'All day', item && item.what === 'off' ? item.all_day : true); all.i.id = 'in-ch-all';
+        const timed = item && item.what === 'off' && !item.all_day;
+        const t0 = inp('in-ch-start', 'time', timed ? item.start : '12:00'), t1 = inp('in-ch-end', 'time', timed ? (item.end === '24:00' ? '23:45' : item.end) : '13:00');
+        const times = make('div', 'dc-dates'); times.append(field(t0, 'From'), field(t1, 'Until'));
+        const usual = bk.owner.hours[BK_DAYS[chDow(chOk(date0) ? date0 : today)][0]];
+        const wins0 = item && item.what === 'open' ? item.windows : usual && usual.length ? usual : [['10:00', '16:00']];
+        const hoursW = make('div', 'bk-week'); buildWeek(hoursW, { mon: wins0 }, 'day', [['mon', 'Open hours']]);
+        // repeat: off unless it is ticked
+        const rep = tick('checkbox', '', '', 'Repeat this', !!(item && item.repeat)); rep.i.id = 'in-ch-rep';
+        const repBox = make('div', 'bk-ch-rep');
+        const often = group('bk-ch-often', 'How often');
+        const choices = [['week', 'Every week'], ['2weeks', 'Every other week']];
+        if (item && (item.repeat === '3weeks' || item.repeat === '4weeks')) choices.push([item.repeat, 'Every ' + CH_WEEKS[item.repeat] + ' weeks']);
+        choices.push(['month', 'Every month']);
+        const radios = choices.map(([v, t]) => { const r = tick('radio', 'ch-often', v, t, v === (item && item.repeat ? item.repeat : 'week')); often.append(r.l); return r; });
+        const dayBox = group('bk-ch-days', 'On these days');
+        let daysTouched = !!(item && item.repeat && chClassic(item));
+        const dayChecks = BK_DAYS.map(([k, name]) => { const c = tick('checkbox', '', k, name, daysTouched ? item.days.includes(k) : false); c.i.addEventListener('input', () => { daysTouched = true; }); dayBox.append(c.l); return c.i; });
+        const ends = inp('in-ch-ends', 'date', item ? item.ends_on : '');
+        repBox.append(often, dayBox, field(ends, 'Stop repeating after', '(optional)'));
+        const note = inp('in-ch-note', 'text', item ? item.note : ''); note.maxLength = 200; note.autocomplete = 'off'; note.placeholder = 'Like: Dentist';
+        const sum = make('p', 'bk-ch-sum'); sum.id = 'ch-sum'; sum.setAttribute('aria-live', 'polite');
+        const also = make('div'); also.id = 'ch-also'; also.setAttribute('aria-live', 'polite');
+        const err = make('p', 'err'); err.hidden = true; err.id = 'ch-err'; err.setAttribute('role', 'alert');
+        const go = make('button', 'btn small'); go.type = 'submit'; go.append(make('span', null, 'Save'));
+        const no = make('button', 'later', 'Cancel'); no.type = 'button'; no.addEventListener('click', () => m.close());
+        const btns = make('div', 'dc-btns'); btns.append(go, no);
+        f.append(kinds);
+        if (item && item.repeat) f.append(make('p', 'bk-ch-also', 'This changes every time still to come.'));
+        f.append(dates, all.l, times, hoursW, rep.l, repBox, field(note, 'A note for you', '(optional, only you see it)'), sum, also, err, btns);
+
+        let shown = '';
+        function read() {
+          const what = kOpen.i.checked ? 'open' : 'off';
+          const last = what === 'off' && chOk(to.value) && to.value > from.value ? to.value : from.value;
+          const c = { what: what, from: from.value, to: last, all_day: what === 'off' && (last !== from.value || all.i.checked), start: t0.value,
+            end: item && item.end === '24:00' && t1.value === '23:45' ? '24:00' : t1.value,
+            windows: what === 'open' ? (collectWeek(hoursW).mon || []) : [], repeat: rep.i.checked ? (radios.find((r) => r.i.checked) || radios[0]).i.value : '', days: [], ends_on: rep.i.checked ? ends.value : '' };
+          c.days = dayChecks.filter((x) => x.checked).map((x) => x.value);
+          return c;
+        }
+        // what is wrong with it, if anything: [words, the field to go to]
+        function wrong(c) {
+          if (!chOk(c.from)) return ['Pick the date.', from];
+          if (c.what === 'off' && to.value && (!chOk(to.value) || to.value < c.from)) return ['The last day comes on or after the first day.', to];
+          if (!c.repeat && !item && c.to < today) return ['That date has passed. Pick today or later.', from];
+          if (c.what === 'off' && !c.all_day && (!c.start || !c.end || c.end <= c.start)) return ['Check the times: the end comes after the start.', t0];
+          if (c.what === 'open' && !c.windows.length) return ['Add the hours you are open that day.', hoursW.querySelector('input') || hoursW.querySelector('button')];
+          if (c.what === 'open' && c.windows.some((w, i) => w[1] <= w[0] || (i && w[0] < c.windows[i - 1][1]))) return ['Check the hours: each start comes before its end, without overlapping.', hoursW.querySelector('input')];
+          if (c.repeat && chClassic(c) && !c.days.length) return ['Tick at least one day.', dayChecks[0]];
+          if (c.ends_on && (c.ends_on < c.from || c.ends_on < today || !chFirst(c))) return ['With that last date it would not happen. Pick a later one, or leave it empty.', ends];
+          return null;
+        }
+        function refresh() {
+          const open = kOpen.i.checked;
+          const several = !open && chOk(to.value) && to.value > from.value;
+          fromW.say.textContent = rep.i.checked ? 'Starting' : several ? 'First day' : 'Date';
+          toW.hidden = open;
+          all.l.hidden = open || several;
+          times.hidden = open || several || all.i.checked;
+          hoursW.hidden = !open;
+          repBox.hidden = !rep.i.checked;
+          if (from.value) to.min = ends.min = from.value;
+          const span = several ? chBetween(from.value, to.value) + 1 : 1;
+          radios.forEach((r) => { r.i.disabled = span > CH_SPAN[r.i.value]; r.l.hidden = r.i.disabled; });
+          if (!radios.some((r) => r.i.checked && !r.i.disabled)) { const next = radios.find((r) => !r.i.disabled); radios.forEach((r) => { r.i.checked = r === next; }); }
+          const month = radios[radios.length - 1];
+          month.s.textContent = chOk(from.value) ? 'Every month, on the ' + chNth(from.value) + ' ' + chDayName(from.value) : 'Every month';
+          if (!daysTouched && chOk(from.value)) dayChecks.forEach((x, i) => { x.checked = i === chDow(from.value); });
+          const c = read();
+          dayBox.hidden = open || several || c.repeat === 'month';
+          const bad = wrong(c);
+          let text = '';
+          if (span > CH_SPAN.month && rep.i.checked) text = 'That is too many days in a row to repeat. Untick Repeat, or pick fewer days.';
+          else text = bad ? bad[0] : chSentence(c);
+          if (text !== shown) { shown = text; sum.textContent = text; }
+          // other saved changes that meet this one
+          const more = [];
+          if (item && item.repeat && !c.repeat) more.push('Saving replaces the repeating one: its other future dates are removed.');
+          else if (item && item.what !== c.what) more.push('Saving takes the place of what you opened (' + chWords(item).what.toLowerCase().replace(/ (am|pm)\b/g, (x) => x.toUpperCase()) + ').');
+          if (!bad && c.repeat && c.what === 'open' && changesOf().some((o) => !(item && item.id === o.id) && (o.what === 'off' || o.type === 'day'))) more.push('Time off, blocked times and changes saved for single dates still apply on those dates.');
+          if (!bad && !c.repeat) {
+            const same = bk.overrides.find((v) => v.date === c.from && !(item && item.type === 'day' && item.id === v.id));
+            if (same && c.what === 'open') more.push('This replaces the ' + (same.closed ? 'day off' : 'different hours') + ' already saved for that date.');
+            if (c.what === 'open' && bk.time_off.some((t) => t.from <= c.from && t.to >= c.from && !(item && item.type === 'off' && item.id === t.id))) more.push('You also have time off on that date. It stays, so that time remains closed until you remove it from your list.');
+            if (c.what === 'open' && changesOf().some((o) => o.type === 'repeat' && o.what === 'off' && !(item && item.id === o.id) && chCovers(o, c.from))) more.push('A repeating block also falls on that date and still closes its hours.');
+          }
+          also.replaceChildren(...more.map((t) => make('p', 'bk-ch-also', t)));
+          if (go.getAttribute('aria-busy') !== 'true') go.firstChild.textContent = rep.i.checked ? 'Save and repeat it' : 'Save this one time';
+        }
+        // unticking Repeat on one that began a while ago: the one-time date is the next one, not the first
+        rep.i.addEventListener('change', () => {
+          if (!item || !item.repeat || !item.next) return;
+          if (!rep.i.checked && from.value === item.from) from.value = item.next;
+          else if (rep.i.checked && from.value === item.next) from.value = item.from;
+          if (to.value && to.value <= from.value) to.value = '';
+        });
+        f.addEventListener('input', refresh);
+        f.addEventListener('change', refresh);
+        hoursW.addEventListener('click', refresh); // Add hours and Remove
+        f.addEventListener('submit', async (ev) => {
+          ev.preventDefault(); err.hidden = true;
+          const c = read(), bad = wrong(c);
+          if (bad) { err.textContent = bad[0]; err.hidden = false; focusEl(bad[1]); return; }
+          const send = { what: c.what, from: c.from, to: c.to, repeat: c.repeat, note: cleanLine(note.value, 200) };
+          if (c.what === 'open') send.windows = c.windows;
+          else if (!c.all_day) { send.start = c.start; send.end = c.end; }
+          if (c.repeat) { send.ends_on = c.ends_on; if (chClassic(c)) send.days = c.days; }
+          if (item) send.replace = { type: item.type, id: item.id };
+          const label = go.firstChild.textContent;
+          setBusy(go, true, 'Saving…');
+          try {
+            const res = await bookCall('/change-save', send);
+            m.close({ restore: false });
+            const n = arr(res && res.overlaps).length;
+            toast(overlapNote(res && res.overlaps, c.repeat ? 'Saved. It repeats.' : 'Saved, one time only.'), n ? 9000 : 0);
+            await loadBookings();
+            chFocus(opener);
+          } catch (e) {
+            setBusy(go, false, label);
+            if (e.code === 'signed_out') { m.close({ restore: false }); quietSignOut(false); return; }
+            err.textContent = e.code === 'not_found' ? 'That change is already gone. Close this and look at your list again.'
+              : e.code !== 'input' || e.why === 'too_many' ? bkWords(e)
+              : e.why === 'past' ? 'That time has already passed.'
+              : e.why === 'nothing' ? 'With that last date it would not happen. Pick a later one, or leave it empty.'
+              : e.why === 'too_long_to_repeat' ? 'That is too many days in a row to repeat that often.'
+              : 'Check the date and times: times are in quarter hours, and the end comes after the start.';
+            err.hidden = false;
+          }
+        });
+        body.append(f);
+        refresh();
+      }
+    });
   }
 
   // ---- weekly hours (the same editor for the week, a service's own times, and one day in the month view)
@@ -5223,8 +5351,6 @@
     } finally { setBusy(btn, false, 'Save extras'); }
   }
   function wireBookings() {
-    $('#f-bk-off').addEventListener('submit', onBkOff);
-    $('#in-bk-allday').addEventListener('change', () => { $('#bk-off-hours').hidden = $('#in-bk-allday').checked; $('#in-bk-to').disabled = !$('#in-bk-allday').checked; });
     $('#f-bk-hours').addEventListener('submit', onBkHours);
     $('#b-bk-svc-new').addEventListener('click', () => { if (bk) openSvc(null, null); });
     $('#b-bk-addon-new').addEventListener('click', () => { if (bk && bk.addons) openAddon(null, null); });
@@ -5237,9 +5363,7 @@
     window.addEventListener('hashchange', () => { const h = hashTab(); if (h && bk) selectTab(h, false, true); });
     $('#b-bk-prev').addEventListener('click', () => loadMonth(monthKeyAdd(bkMonth, -1)));
     $('#b-bk-next').addEventListener('click', () => loadMonth(monthKeyAdd(bkMonth, 1)));
-    $('#f-bk-ovr').addEventListener('submit', onBkOvr);
-    $('#in-bk-ovr-closed').addEventListener('change', () => { $('#bk-ovr-hours').hidden = $('#in-bk-ovr-closed').checked; });
-    $('#b-bk-rep-new').addEventListener('click', () => { if (bk) openRep(null, null); });
+    $('#b-bk-change').addEventListener('click', (ev) => { if (bk) openChange(ev.currentTarget, {}); });
     $('#b-bk-q-new').addEventListener('click', () => { if (bk) openQ(null, -1, null); });
     $('#b-bk-intake').addEventListener('click', addIntake);
     $('#f-bk-cal').addEventListener('submit', onBkCal);

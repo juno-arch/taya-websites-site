@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="wf-backend.css?v=20261110e">
 <link rel="stylesheet" href="portal.css?v=20261130a">
 <link rel="stylesheet" href="portal-rich.css?v=20261020a">
+<link rel="stylesheet" href="portal-modal.css?v=20261130s">
 <link rel="stylesheet" href="portal-schedule.css?v=20261119a">
 <!--
   portal.html: a client's own page, their portal (built Sep 30, 2026; tabs and the light twilight look Oct 14, 2026).
@@ -132,10 +133,11 @@
 <!-- portal-rich.js (Oct 20 2026, hub DEPLOY.md section 95): the Messages composer and the markup renderer (window.WFRich) -->
 <script src="portal-rich.js?v=20261020a"></script>
 <script src="portal-brand.js?v=20261130a"></script>
-<script src="portal-schedule.js?v=20261119a"></script>
+<script src="portal-modal.js?v=20261119a"></script>
+<script src="portal-schedule.js?v=20261130s"></script>
 <script src="portal-alerts.js?v=20261115a"></script>
 <script src="wf-videos.js?v=20261119a"></script>
-<script src="portal.js?v=20261130b"></script>
+<script src="portal.js?v=20261130s"></script>
 <script src="brand/wf-shapes.js?v=20261112a"></script><script src="brand/wf-trail.js?v=20261130a"></script>
 
 <main class="page" id="main" tabindex="-1">
@@ -544,8 +546,8 @@
         <span class="empty-body">No gift certificates yet. They show up here once someone buys one.</span></p>
     </section>
 
-    <!-- your bookings (Oct 10 2026; part 2 Oct 12 2026: tabs, a month view, days off, different hours on a date,
-         repeating blocks, their own calendars, questions, limits, settings): only for a client whose booking runs on
+    <!-- your bookings (Oct 10 2026; part 2 Oct 12 2026: tabs, a month view, one schedule change form (Nov 30 2026: time off
+         or different hours, once or repeating), their own calendars, questions, limits, settings): only for a client whose booking runs on
          Web Faery's server. Each tab can be opened by its own address: #bookings-upcoming, #bookings-schedule (the old #bookings-calendar opens it too: Nov 18 2026, the month moved into Schedule's Day / Week / Month / Year switcher),
          #bookings-hours, #bookings-services, #bookings-settings (Connected calendars is at the end of it; #bookings-calendars opens Settings), #bookings-clients (Oct 15 2026) -->
     <section class="p-card" id="sec-bookings" data-page="bookings" aria-labelledby="h-bookings" hidden>
@@ -597,52 +599,18 @@
       </div>
 
       <div class="bk-panel" role="tabpanel" id="bk-p-hours" aria-labelledby="bk-tab-hours" hidden>
+        <h3 class="small-h" id="h-bk-changes" tabindex="-1">Changes to your schedule</h3>
+        <p class="orders-fine">Block time off, or open different hours on a date. A change happens one time unless you tick Repeat.</p>
+        <p class="dc-new"><button type="button" class="btn small" id="b-bk-change" aria-haspopup="dialog"><span>Change my schedule</span></button></p>
+        <p class="orders-fine" id="bk-changes-empty" hidden>No changes coming up. Your weekly hours apply.</p>
+        <ul class="dcs" id="bk-changes"></ul>
+
         <h3 class="small-h">Your weekly hours</h3>
         <p class="orders-fine">When people can book, each week. Bookings fit inside these hours.</p>
         <form id="f-bk-hours" novalidate>
           <div class="bk-week" id="bk-week"></div>
           <p class="err" id="bk-hours-err" hidden></p>
           <div class="dc-btns"><button class="btn small" type="submit" id="b-bk-hours"><span>Save your hours</span></button></div>
-        </form>
-
-        <h3 class="small-h">Repeating blocks</h3>
-        <p class="orders-fine">Times you’re busy every week, or every other week. Those times close for booking.</p>
-        <ul class="dcs" id="bk-reps"></ul>
-        <p class="dc-new"><button type="button" class="pick" id="b-bk-rep-new">Add a repeating block</button></p>
-
-        <h3 class="small-h">Different hours on a date</h3>
-        <p class="orders-fine">Open a Saturday, finish early one day, or close a whole day. The month view does this too.</p>
-        <ul class="dcs" id="bk-ovr"></ul>
-        <form class="dc-form bk-off-form" id="f-bk-ovr" novalidate>
-          <div class="dc-dates">
-            <div><label class="field-label" for="in-bk-ovr-date">Date</label><input id="in-bk-ovr-date" class="keeps" type="date" aria-describedby="bk-ovr-err"></div>
-          </div>
-          <label class="dc-check"><input type="checkbox" id="in-bk-ovr-closed"> <span>Closed all day</span></label>
-          <div class="dc-dates" id="bk-ovr-hours">
-            <div><label class="field-label" for="in-bk-ovr-start">From</label><input id="in-bk-ovr-start" class="keeps" type="time" step="900"></div>
-            <div><label class="field-label" for="in-bk-ovr-end">Until</label><input id="in-bk-ovr-end" class="keeps" type="time" step="900"></div>
-          </div>
-          <p class="err" id="bk-ovr-err" hidden></p>
-          <div class="dc-btns"><button class="btn small" type="submit" id="b-bk-ovr"><span>Save that date</span></button></div>
-        </form>
-
-        <h3 class="small-h">Time off</h3>
-        <p class="orders-fine">Block a day, a few days, or a few hours. Those times close for booking right away.</p>
-        <ul class="dcs" id="bk-off-list"></ul>
-        <form class="dc-form bk-off-form" id="f-bk-off" novalidate>
-          <div class="dc-dates">
-            <div><label class="field-label" for="in-bk-from">From</label><input id="in-bk-from" class="keeps" type="date" aria-describedby="bk-off-err"></div>
-            <div><label class="field-label" for="in-bk-to">To <span class="opt-tag">(optional, for more than one day)</span></label><input id="in-bk-to" class="keeps" type="date"></div>
-          </div>
-          <label class="dc-check"><input type="checkbox" id="in-bk-allday" checked> <span>All day</span></label>
-          <div class="dc-dates" id="bk-off-hours" hidden>
-            <div><label class="field-label" for="in-bk-start">Starting at</label><input id="in-bk-start" class="keeps" type="time" step="900"></div>
-            <div><label class="field-label" for="in-bk-end">Until</label><input id="in-bk-end" class="keeps" type="time" step="900"></div>
-          </div>
-          <label class="field-label" for="in-bk-offnote">A note for you <span class="opt-tag">(optional, only you see it)</span></label>
-          <input id="in-bk-offnote" class="keeps" type="text" maxlength="200" autocomplete="off" placeholder="Like: Trip to see family">
-          <p class="err" id="bk-off-err" hidden></p>
-          <div class="dc-btns"><button class="btn small" type="submit" id="b-bk-off"><span>Add time off</span></button></div>
         </form>
       </div>
 

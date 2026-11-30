@@ -185,12 +185,33 @@
   function st() { return S.bookings || (S.bookings = seedAll()); }
 
   // ------------------------------------------------------------------ the week, the month and the times
-  function openWins(B, date) { var o = B.overrides[date]; return o ? o.windows : (B.hours[dowKey(date)] || []); }
-  function repApplies(r, date) {
-    if (r.days.indexOf(dowKey(date)) < 0) return false;
-    if (date < r.starts_on || (r.ends_on && date > r.ends_on)) return false;
-    return Math.round(daysBetween(mondayOf(r.starts_on), mondayOf(date)) / 7) % (r.every_weeks || 1) === 0;
+  // which of its weekday a date is in its month (a fifth means the last), and that day in another month
+  function nthOf(date) { var n = Math.ceil(+date.slice(8, 10) / 7); return n > 4 ? -1 : n; }
+  function nthIn(y, m, dow, nth) {
+    if (nth > 0) { var first = W.iso(new Date(y, m, 1, 12)); return plus(first, ((dow - dowNum(first) + 7) % 7) + 7 * (nth - 1)); }
+    var end = W.iso(new Date(y, m + 1, 0, 12)); return plus(end, -((dowNum(end) - dow + 7) % 7));
   }
+  // the same rules as the server's repeatDates: weekly blocks by their days; month / span / different hours from the first date
+  function repApplies(r, date) {
+    if (date < r.starts_on || (r.ends_on && date > r.ends_on)) return false;
+    var every = r.every_weeks || 1;
+    if (!(r.month || r.span || r.kind === 'open')) {
+      if (r.days.indexOf(dowKey(date)) < 0) return false;
+      return Math.round(daysBetween(mondayOf(r.starts_on), mondayOf(date)) / 7) % every === 0;
+    }
+    var span = r.span || 1;
+    if (!r.month) return daysBetween(r.starts_on, date) % (7 * every) < span;
+    var y = +date.slice(0, 4), m = +date.slice(5, 7) - 1;
+    return [0, 1].some(function (back) {
+      var f = nthIn(y, m - back, dowNum(r.starts_on), nthOf(r.starts_on));
+      return f >= r.starts_on && date >= f && daysBetween(f, date) < span;
+    });
+  }
+  function repNext(r) { var d = today() > r.starts_on ? today() : r.starts_on; for (var i = 0; i < 70; i++, d = plus(d, 1)) if (repApplies(r, d)) return d; return ''; }
+  // a date's own hours: a one-date change wins, then the newest repeating one
+  function repHours(B, date) { var out = null; B.repeats.forEach(function (r) { if (r.kind === 'open' && repApplies(r, date)) out = r.windows; }); return out; }
+  function ownWins(B, date) { return B.overrides[date] ? B.overrides[date].windows : repHours(B, date); }
+  function openWins(B, date) { return ownWins(B, date) || B.hours[dowKey(date)] || []; }
   function offOn(B, date) {
     var out = [];
     B.timeOff.forEach(function (t) {
@@ -198,7 +219,7 @@
     });
     return out;
   }
-  function repOn(B, date) { var out = []; B.repeats.forEach(function (r) { if (repApplies(r, date)) out.push([mins(r.start), mins(r.end)]); }); return out; }
+  function repOn(B, date) { var out = []; B.repeats.forEach(function (r) { if (r.kind !== 'open' && repApplies(r, date)) out.push([mins(r.start), mins(r.end)]); }); return out; }
   function busyOn(B, date) { var out = []; B.calendars.forEach(function (c) { if (c.active) c.busy.forEach(function (x) { if (x.date === date) out.push([x.a, x.z]); }); }); return out; }
   function live(b) { return b.status === 'confirmed' || b.status === 'pending'; }
   function endMs(b) { return startMs(b.date, b.start + b.minutes); }
@@ -231,7 +252,7 @@
   function fromAt(at) { var d = new Date(at); return { date: W.iso(d), start: d.getHours() * 60 + d.getMinutes() }; }
 
   function monthDay(B, date) {
-    var T = today(), has = Object.prototype.hasOwnProperty.call(B.overrides, date);
+    var T = today(), has = !!ownWins(B, date);
     var wins = openWins(B, date), usual = B.hours[dowKey(date)] || [];
     var off = offOn(B, date), rep = repOn(B, date), busy = busyOn(B, date);
     var whole = function (x) { return x[0] <= 0 && x[1] >= 1440; };
@@ -244,7 +265,7 @@
     var wk = mondayOf(date), weekCount = B.bookings.filter(function (b) { return live(b) && mondayOf(b.date) === wk; }).length;
     var full = !!((B.settings.max_per_day && books.length >= B.settings.max_per_day) || (B.settings.max_per_week && weekCount >= B.settings.max_per_week));
     var sp = function (x) { return spanLabel(x[0], x[1]); };
-    return { date: date, label: dayLong(date), state: state, override: has, hours_label: wins.length ? winsLabel(wins) : 'Closed', windows: wins.map(function (w) { return [w[0], w[1]]; }),
+    return { date: date, label: dayLong(date), state: state, override: has, repeating_hours: has && !B.overrides[date], hours_label: wins.length ? winsLabel(wins) : 'Closed', windows: wins.map(function (w) { return [w[0], w[1]]; }),
       usual_label: winsLabel(usual), time_off: off.map(sp), blocks: rep.map(sp), busy: busy.map(sp),
       bookings: books.map(function (b) { return { id: b.id, time: h12(b.start), name: b.name, service_name: b.service_name }; }), full: full };
   }
@@ -276,6 +297,7 @@
   }
   var REP_LONG = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
   function repLabel(r) {
+    if (r.month || r.span || r.kind === 'open') return (r.month ? 'Every month' : r.every_weeks === 2 ? 'Every other week' : 'Every week') + ', from ' + monDay(r.starts_on);
     var order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     var names = r.days.slice().sort(function (x, y) { return order.indexOf(x) - order.indexOf(y); }).map(function (k) { return REP_LONG[k]; });
     var list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] || '';
@@ -284,7 +306,14 @@
     var span = a === 0 && z === 1440 ? 'all day' : h12(a) + ' to ' + tEnd(z);
     return head + ', ' + span + (r.ends_on ? ', ' + monDay(r.starts_on) + ' until ' + monDay(r.ends_on) : ', from ' + monDay(r.starts_on));
   }
-  function repOut(r) { return { id: r.id, label: repLabel(r), note: r.note, days: r.days.slice(), start: r.start, end: r.end, every_weeks: r.every_weeks, starts_on: r.starts_on, ends_on: r.ends_on }; }
+  function repOut(r) {
+    var o = { id: r.id, label: repLabel(r), note: r.note, days: r.days.slice(), start: r.start, end: r.end, every_weeks: r.every_weeks, starts_on: r.starts_on, ends_on: r.ends_on, next: repNext(r) };
+    if (r.span) o.span = r.span;
+    if (r.month) o.month = true;
+    if (r.kind === 'open') { o.kind = 'open'; o.windows = r.windows; }
+    return o;
+  }
+  function ovrId(o) { if (!o.id) o.id = mkId('ov'); return o.id; }
   function offLabel(t) {
     if (t.allDay) return t.from === t.to ? dayLabel(t.from) + ', all day' : monDay(t.from) + ' to ' + monDay(t.to);
     return dayLabel(t.from) + ', ' + h12(mins(t.start)) + ' to ' + h12(mins(t.end));
@@ -324,13 +353,13 @@
         buffer_min: B.settings.buffer_min, cancel_window_hours: B.settings.cancel_window_hours, locations: ['studio', 'video'], payments: true, payments_test: true,
         feed_url: B.owner.feed_url, page_url: B.owner.page_url, settings: settingsOut(B), questions: JSON.parse(JSON.stringify(B.questions)), now: new Date().toISOString(), today: T },
       overrides: Object.keys(B.overrides).filter(function (d) { return d >= T; }).sort().map(function (d) {
-        var o = B.overrides[d]; return { id: mkId('ov'), date: d, label: dayLabel(d), windows: o.windows, closed: !o.windows.length, hours_label: winsLabel(o.windows), note: o.note || '' }; }),
+        var o = B.overrides[d]; return { id: ovrId(o), date: d, label: dayLabel(d), windows: o.windows, closed: !o.windows.length, hours_label: winsLabel(o.windows), note: o.note || '' }; }),
       repeats: B.repeats.map(repOut),
       calendars: B.calendars.map(calOut),
       services: B.services.map(svcOut),
       upcoming: up.map(function (b) { return ownerRow(B, b); }),
       past: past.map(function (b) { return ownerRow(B, b); }),
-      time_off: B.timeOff.filter(function (t) { return t.to >= T; }).sort(function (x, y) { return x.from < y.from ? -1 : 1; }).map(function (t) { return { id: t.id, label: offLabel(t), note: t.note }; })
+      time_off: B.timeOff.filter(function (t) { return t.to >= T; }).sort(function (x, y) { return x.from < y.from ? -1 : 1; }).map(function (t) { return { id: t.id, label: offLabel(t), note: t.note, from: t.from, to: t.to, all_day: t.allDay, start: t.start, end: t.end }; })
     };
     if (B.switches.addons_on) { res.booking.addons_on = true; res.booking.addons_max = 12; res.addons = B.addons.map(function (a) { return { id: a.id, name: a.name, description: a.description, price_cents: a.price_cents, active: a.active, services: a.services.slice() }; }); }
     return res;
@@ -553,6 +582,77 @@
     var B = st(), n = B.repeats.length;
     B.repeats = B.repeats.filter(function (r) { return r.id !== body.id; });
     return B.repeats.length === n ? W.fail(404, 'not_found') : { ok: true };
+  });
+  // the one "Change my schedule" form (Nov 30 2026): the same places the server would keep each kind
+  function takeOut(B, type, id) {
+    var n;
+    if (type === 'off') { n = B.timeOff.length; B.timeOff = B.timeOff.filter(function (t) { return t.id !== id; }); return n !== B.timeOff.length; }
+    if (type === 'repeat') { n = B.repeats.length; B.repeats = B.repeats.filter(function (r) { return r.id !== id; }); return n !== B.repeats.length; }
+    var d = Object.keys(B.overrides).filter(function (k) { return B.overrides[k].id === id; })[0];
+    if (d) delete B.overrides[d];
+    return !!d;
+  }
+  function findChange(B, rep) {
+    if (rep.type === 'off') return B.timeOff.filter(function (t) { return t.id === rep.id; })[0];
+    if (rep.type === 'repeat') return B.repeats.filter(function (r) { return r.id === rep.id; })[0];
+    return Object.keys(B.overrides).map(function (k) { return B.overrides[k]; }).filter(function (o) { return o.id === rep.id; })[0];
+  }
+  W.on('bookings/change-save', function (body) {
+    var B = st(), re = /^\d{4}-\d{2}-\d{2}$/, T = today();
+    if (['off', 'open'].indexOf(body.what) < 0) return badIn('what');
+    if (!re.test(String(body.from))) return badIn('from');
+    var to = body.to ? String(body.to) : body.from;
+    if (!re.test(to) || to < body.from) return badIn('to');
+    var span = daysBetween(body.from, to) + 1, repeat = body.repeat || '', wins = [], a = 0, z = 1440, timed = !!(body.start || body.end);
+    if (body.what === 'open') { wins = checkWins(body.windows); if (!wins || !wins.length || span !== 1) return badIn('windows'); }
+    else if (timed) {
+      a = /^\d\d:\d\d$/.test(String(body.start)) ? mins(body.start) : -1; z = /^\d\d:\d\d$/.test(String(body.end)) ? mins(body.end) : -1;
+      if (a < 0 || z <= a || a % 15 || z % 15 || span !== 1) return badIn('start');
+    }
+    var old = null;
+    if (body.replace) { old = findChange(B, body.replace); if (!old) return W.fail(404, 'not_found'); }
+    var oldType = old ? body.replace.type : '', note = String(body.note || '').slice(0, 200), ref, hits;
+    var live1 = function (f) { return B.bookings.filter(function (b) { return live(b) && b.date >= T && f(b); }).map(function (b) { return { id: b.id }; }); };
+    var outside = function (b, w) { return !w.some(function (x) { return b.start >= mins(x[0]) && b.start + b.minutes <= mins(x[1]); }); };
+    if (repeat) {
+      var max = { week: 6, '2weeks': 13, '3weeks': 20, '4weeks': 27, month: 27 }[repeat];
+      if (!max) return badIn('repeat');
+      if (span > max) return badIn('to', 'too_long_to_repeat');
+      var ends = body.ends_on ? String(body.ends_on) : '';
+      if (ends && (ends < body.from || ends < T)) return badIn('ends_on');
+      var classic = body.what === 'off' && span === 1 && repeat !== 'month';
+      var r = { days: classic ? (body.days && body.days.length ? body.days.slice() : [dowKey(body.from)]) : [], start: body.what === 'open' ? wins[0][0] : hm(a), end: body.what === 'open' ? wins[wins.length - 1][1] : (z === 1440 ? '24:00' : hm(z)),
+        every_weeks: { week: 1, '2weeks': 2, '3weeks': 3, '4weeks': 4, month: 1 }[repeat], starts_on: body.from, ends_on: ends, note: note };
+      if (!classic) { r.span = span; if (repeat === 'month') r.month = true; if (body.what === 'open') { r.kind = 'open'; r.windows = wins; } }
+      if (!repNext(r)) return badIn('ends_on', 'nothing');
+      r.id = oldType === 'repeat' ? old.id : mkId('rp');
+      var at = oldType === 'repeat' ? B.repeats.indexOf(old) : -1;
+      if (old) takeOut(B, oldType, body.replace.id);
+      if (at >= 0) B.repeats.splice(at, 0, r); else B.repeats.push(r);
+      ref = { type: 'repeat', id: r.id };
+      hits = live1(function (b) { return repApplies(r, b.date) && (r.kind === 'open' ? !B.overrides[b.date] && outside(b, repHours(B, b.date) || []) : overlap(b.start, b.start + b.minutes, a, z)); });
+    } else if (body.what === 'open' || (oldType === 'day' && !old.windows.length && span === 1 && !timed)) {
+      if (body.what === 'open' && body.from < T) return badIn('from');
+      var keep = oldType === 'day' && B.overrides[body.from] === old;
+      var row = keep ? old : B.overrides[body.from] || {};
+      if (old && !keep) takeOut(B, oldType, body.replace.id);
+      row.windows = body.what === 'open' ? wins : []; row.note = note; B.overrides[body.from] = row;
+      ref = { type: 'day', id: ovrId(row) };
+      hits = live1(function (b) { return b.date === body.from && (body.what === 'off' || outside(b, wins)); });
+    } else {
+      if (to < T) return badIn('to', 'past');
+      var t = { id: oldType === 'off' ? old.id : mkId('to'), from: body.from, to: to, allDay: !timed, start: timed ? body.start : '', end: timed ? body.end : '', note: note };
+      if (old) takeOut(B, oldType, body.replace.id);
+      B.timeOff.push(t);
+      ref = { type: 'off', id: t.id };
+      hits = live1(function (b) { return b.date >= t.from && b.date <= t.to && (t.allDay || overlap(b.start, b.start + b.minutes, a, z)); });
+    }
+    return { ok: true, ref: ref, overlaps: hits };
+  });
+  W.on('bookings/change-remove', function (body) {
+    var B = st();
+    if (['off', 'day', 'repeat'].indexOf(body.type) < 0) return badIn('type');
+    return takeOut(B, body.type, body.id) ? { ok: true } : W.fail(404, 'not_found');
   });
   W.on('bookings/hours', function (body) {
     var B = st(), keys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], out = {};

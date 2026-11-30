@@ -1,5 +1,5 @@
 /* The owner's Schedule tab in the portal's Bookings (Oct 22 2026): a Day and Week hour grid of her visits (Nov 18 2026: plus Month and Year,
-   which replace the old Calendar tab; a day tapped in Month or Year opens that day in Day view, under which its hours and days off live), with Move, Cancel and Book for a client.
+   which replace the old Calendar tab; a day tapped in Month or Year opens that day in Day view, under which that day's hours show, with Change my schedule), with Move, Cancel and Book for a client.
    Ported in spirit from Pollen's own Studio calendar. Its own file beside portal.js: portal.js gives it a small bridge (window.WFBk: call, select,
    data, toast) and tells it when the tab opens (WFSchedule.show) and when the overview reloads ('wf-bk-updated'). Server routes (the client's own
    session): POST bookings/week, book-slots, book-for, slots, move, cancel. The browser does NO time zone math: every event comes with its date and
@@ -303,7 +303,7 @@
 
   // ---------------------------------------------------------------- the open-times picker (Move and Book for a client)
   function picker(host, days, goLabel, tellLabel, onPick, noTell) {
-    if (!days || !days.length) { host.append(el('p', 'sch-hint', 'No open times. Change your hours or time off first.')); return; }
+    if (!days || !days.length) { host.append(el('p', 'sch-hint', 'No open times. Change your schedule or your weekly hours first.')); return; }
     let chosen = '';
     const dayRow = el('div', 'sch-days'), timeRow = el('div', 'sch-times');
     timeRow.setAttribute('role', 'group'); timeRow.setAttribute('aria-label', 'Open times');
@@ -375,7 +375,7 @@
     const views = el('span', 'sch-views'); views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'View');
     [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].forEach(([v, t]) => { const b = el('button', 'btn small ghost', t); b.type = 'button'; b.id = 'sch-v-' + v; b.setAttribute('aria-pressed', v === view ? 'true' : 'false'); views.append(b); });
     const tools = el('span', 'sch-tools');
-    const blk = el('button', 'btn small ghost', 'Block off time'); blk.type = 'button'; blk.id = 'sch-block';
+    const blk = el('button', 'btn small ghost', 'Change my schedule'); blk.type = 'button'; blk.id = 'sch-block'; blk.setAttribute('aria-haspopup', 'dialog');
     const bk = el('button', 'btn small', 'Book for a client'); bk.type = 'button'; bk.id = 'sch-book';
     tools.append(blk, bk);
     bar.append(nav, h, views, tools);
@@ -400,7 +400,7 @@
       else if (t.id === 'sch-v-week') go(null, 'week');
       else if (t.id === 'sch-v-month') go(null, 'month');
       else if (t.id === 'sch-v-year') go(null, 'year');
-      else if (t.id === 'sch-block') B().select('hours');
+      else if (t.id === 'sch-block') B().change(t, view === 'day' ? anchor : '');
       else if (t.id === 'sch-book') openBook();
     });
   }
