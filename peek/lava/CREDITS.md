@@ -1,6 +1,6 @@
-# LAVA: photo and art credits
+# Lava Drip: photo and art credits
 
-Product photos (images/i01 to i20) are Pollen's own, copied from her Depop shop (web_faery_love) on Dec 7 2026, cut out and placed on a LAVA background drawn for this page. Faces were already blurred. The vest's flaw and coin close-ups are framed whole, not cut out. Depop itself was not changed.
+Product photos (images/i01 to i20) are Pollen's own, copied from her Depop shop (web_faery_love) on Dec 7 2026, cut out and placed on a Lava Drip background drawn for this page. Faces were already blurred. The vest's flaw and coin close-ups are framed whole, not cut out. Depop itself was not changed.
 
 Item numbers in the file names match the bag numbers in the closet inventory.
 
