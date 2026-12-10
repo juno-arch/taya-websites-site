@@ -59,15 +59,15 @@
 
   /* "Who should I see?" Pick what you need; the practitioners who offer it come up, each with their own way to book. */
   var PEOPLE = [
-    { id: 'connie-bauman', name: 'Connie Bauman', creds: 'BA, MT, Doula', what: 'Massage and doula support', line: 'Swedish style massage with the principles of deep tissue, plus pregnancy and birth support as a doula.', tel: '+17078455489', telShow: '(707) 845-5489', needs: ['pain', 'relax', 'pregnancy'] },
-    { id: 'rex-dippre', name: 'Rex Dippre', creds: 'CMT', what: 'Deep tissue and trigger point', line: 'Over 25 years of Deep Tissue and Neuromuscular (Trigger Point) massage for chronic pain and tension.', tel: '+17078267036', telShow: '(707) 826-7036', small: true, needs: ['pain', 'relax'] },
-    { id: 'gabriel-holtski', name: 'Dr. Gabriel Holtski', creds: 'ND', what: 'Naturopathic doctor', line: 'Functional medicine, family wellness and integrative mental health, here in person or by telemedicine in California and Oregon.', tel: '+17075725898', telShow: '(707) 572-5898', site: 'https://www.brighterbalance.me/', siteShow: 'BrighterBalance.me', needs: ['naturo'] },
-    { id: 'stacey-kett', name: 'Stacey Kett', creds: 'LAc', what: 'Acupuncture and herbs', line: 'Acupuncture, cupping, Western herbs and Chinese herbs, treating the body as a whole.', tel: '+17076165283', telShow: '(707) 616-5283', site: 'https://www.staceykett.com/', siteShow: 'staceykett.com', needs: ['acu'] },
-    { id: 'nicole-montee', name: 'Nicole Montee', creds: '', what: 'Massage', line: 'Over 20 years of intuitive, integrative massage that meets each person exactly where they are.', tel: '+17077989944', telShow: '(707) 798-9944', needs: ['relax'] },
-    { id: 'tera-nansen', name: 'Tera Nansen', creds: 'HHP, CMT', what: 'Deep tissue massage', line: 'Deep tissue focused, with craniosacral, myofascial and neuromuscular work, so you can unwind and hit reset.', tel: '+17079320037', telShow: '(707) 932-0037', site: 'https://wildrosemassage.co/', siteShow: 'wildrosemassage.co', needs: ['pain', 'relax', 'cranio'] },
-    { id: 'samantha-peters', name: 'Samantha Peters', creds: 'Shining Sound Healing', what: 'Sound healing', line: 'Sound and vibration for a deep meditative state. Certified through Sound Healing Academy.', tel: '+17078450438', telShow: '(707) 845-0438', telWord: 'Call or text', site: 'https://shiningsoundhealing.com/', siteShow: 'shiningsoundhealing.com', needs: ['sound', 'relax'] },
-    { id: 'desiree-plaisance', name: 'Desiree E. Plaisance', creds: 'MA, LMT, CMT', what: 'BioMechanique', line: 'Integrated myofascial and orthopedic massage, with TMJ release, craniosacral work and myofascial cupping.', site: 'https://biomechanique.com/', siteShow: 'biomechanique.com', siteWord: 'Book at', needs: ['pain', 'cranio'] },
-    { id: 'alexandra-seymour', name: 'Alexandra Seymour', creds: 'BCR, CBEST', what: 'Reflexology and BEST', line: 'Reflexology and Bio Energetic Synchronization Technique, combined in one session.', tel: '+17078225395', telShow: '(707) 822-5395', site: 'https://www.reflexologyinstruction.com/', siteShow: 'reflexologyinstruction.com', needs: ['reflex', 'relax'] }
+    { id: 'connie-bauman', kind: 'doula', small: true, name: 'Connie Bauman', creds: 'BA, MT, Doula', what: 'Massage and doula support', line: 'Swedish style massage with the principles of deep tissue, plus pregnancy and birth support as a doula.', tel: '+17078455489', telShow: '(707) 845-5489', needs: ['pain', 'relax', 'pregnancy'] },
+    { id: 'rex-dippre', kind: 'massage', small: true, name: 'Rex Dippre', creds: 'CMT', what: 'Deep tissue and trigger point', line: 'Over 25 years of Deep Tissue and Neuromuscular (Trigger Point) massage for chronic pain and tension.', tel: '+17078267036', telShow: '(707) 826-7036', needs: ['pain', 'relax'] },
+    { id: 'gabriel-holtski', kind: 'naturo', name: 'Dr. Gabriel Holtski', creds: 'ND', what: 'Naturopathic doctor', line: 'Functional medicine, family wellness and integrative mental health, here in person or by telemedicine in California and Oregon.', tel: '+17075725898', telShow: '(707) 572-5898', site: 'https://www.brighterbalance.me/', siteShow: 'BrighterBalance.me', needs: ['naturo'] },
+    { id: 'stacey-kett', kind: 'acu', name: 'Stacey Kett', creds: 'LAc', what: 'Acupuncture and herbs', line: 'Acupuncture, cupping, Western herbs and Chinese herbs, treating the body as a whole.', tel: '+17076165283', telShow: '(707) 616-5283', site: 'https://www.staceykett.com/', siteShow: 'staceykett.com', needs: ['acu'] },
+    { id: 'nicole-montee', kind: 'massage', small: true, name: 'Nicole Montee', creds: '', what: 'Massage', line: 'Over 20 years of intuitive, integrative massage that meets each person exactly where they are.', tel: '+17077989944', telShow: '(707) 798-9944', needs: ['relax'] },
+    { id: 'tera-nansen', kind: 'massage', name: 'Tera Nansen', creds: 'HHP, CMT', what: 'Deep tissue massage', line: 'Deep tissue focused, with craniosacral, myofascial and neuromuscular work, so you can unwind and hit reset.', tel: '+17079320037', telShow: '(707) 932-0037', site: 'https://wildrosemassage.co/', siteShow: 'wildrosemassage.co', needs: ['pain', 'relax', 'cranio'] },
+    { id: 'samantha-peters', kind: 'sound', name: 'Samantha Peters', creds: 'Shining Sound Healing', what: 'Sound healing', line: 'Sound and vibration for a deep meditative state. Certified through Sound Healing Academy.', tel: '+17078450438', telShow: '(707) 845-0438', telWord: 'Call or text', site: 'https://shiningsoundhealing.com/', siteShow: 'shiningsoundhealing.com', needs: ['sound', 'relax'] },
+    { id: 'desiree-plaisance', kind: 'massage', small: true, name: 'Desiree E. Plaisance', creds: 'MA, LMT, CMT', what: 'BioMechanique', line: 'Integrated myofascial and orthopedic massage, with TMJ release, craniosacral work and myofascial cupping.', site: 'https://biomechanique.com/', siteShow: 'biomechanique.com', siteWord: 'Book at', needs: ['pain', 'cranio'] },
+    { id: 'alexandra-seymour', kind: 'reflex', small: true, name: 'Alexandra Seymour', creds: 'BCR, CBEST', what: 'Reflexology and BEST', line: 'Reflexology and Bio Energetic Synchronization Technique, combined in one session.', tel: '+17078225395', telShow: '(707) 822-5395', site: 'https://www.reflexologyinstruction.com/', siteShow: 'reflexologyinstruction.com', needs: ['reflex', 'relax'] }
   ];
   var NEEDS = {
     pain: 'pain, tension or an injury', relax: 'relaxation and a reset', pregnancy: 'pregnancy and birth', acu: 'acupuncture and herbs',
@@ -76,11 +76,11 @@
   window.AWC_PEOPLE = PEOPLE;
 
   function personCard(p, i) {
-    var li = el('li', 'person'); if (i != null) li.style.animationDelay = (i * 45) + 'ms';
+    var li = el('li', 'person k-' + p.kind); if (i != null) li.style.animationDelay = (i * 45) + 'ms';
     var fr = el('div', 'ph-frame' + (p.small ? ' small' : ''));
     var pic = document.createElement('picture');
     var src = document.createElement('source'); src.type = 'image/webp'; src.srcset = 'images/' + p.id + '.webp'; pic.appendChild(src);
-    var img = document.createElement('img'); img.src = 'images/' + p.id + '.jpg'; img.alt = p.name + ', smiling'; img.loading = 'lazy'; img.width = p.small ? 120 : 271; img.height = p.small ? 120 : 271;
+    var img = document.createElement('img'); img.src = 'images/' + p.id + '.jpg'; img.alt = p.name + ', smiling'; img.loading = 'lazy'; img.width = p.small ? 270 : 720; img.height = p.small ? 270 : 900;
     pic.appendChild(img); fr.appendChild(pic); li.appendChild(fr);
     var b = el('div', 'body');
     var h = el('h3'); var a = el('a', '', p.name); a.href = p.id + '/'; h.appendChild(a); b.appendChild(h);
