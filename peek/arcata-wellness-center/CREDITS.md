@@ -35,3 +35,6 @@ Not used: homephoto2.jpg (looks like a stock massage photo with a face).
 
 Words: practitioner bios and testimonials are from each practitioner's own page on arcatawellnesscenter.com, lightly trimmed (health details and claims left out). Tera's booking line and site from her own live site, wildrosemassage.co. Birdeye rating (4.8 from 16, unclaimed, listed in Eureka) seen Dec 9 2026 at reviews.birdeye.com.
 Icons and the maple leaf are drawn in SVG for this page. Fonts: Martel, Asap, Caveat (Google Fonts).
+
+## Hero (round 3, Dec 11 2026, Taya asked for the Plaza or the coast)
+| images/hero-plaza.* and images/hero-plaza-1200.* | "Arcata McKinley Statue Wide" by Jss3255, https://commons.wikimedia.org/wiki/File:Arcata_McKinley_Statue_Wide.jpg, CC BY-SA 4.0 (resized only; credited on the page under the hero). Replaces the maple stand-in. |
